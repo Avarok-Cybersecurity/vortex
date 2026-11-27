@@ -28,7 +28,7 @@ for (const [lane, pad] of [['slot', ''], ['port', PORT_PAD]]) {
       if (i === CRASH) assert.strictEqual(s.status, 'rejected');
       else assert.deepStrictEqual(s, { status: 'fulfilled', value: i });
     });
-    assert.deepStrictEqual([...counts], counts.map((_, i) => (i === CRASH ? 0 : 1)).values().toArray());
+    assert.deepStrictEqual([...counts], Array.from(counts, (_, i) => (i === CRASH ? 0 : 1)));
     await pool.destroy();
   });
 }

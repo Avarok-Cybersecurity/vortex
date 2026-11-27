@@ -1,8 +1,10 @@
 // With `atomics: 'disabled'` piscina starts every task from a port message, so timers
-// that came due while a worker was busy run before its next task. A worker that starts
-// the next task in the same turn as the last one's result breaks that, and does so on a
-// loaded machine whenever the thread is descheduled between tasks: piscina's suite
-// (test-is-buffer-transferred) failed that way on a 2-CPU CI runner, on both cores.
+// that came due while a worker was busy usually run before its next task. A worker that
+// started the next task in the same turn as the last one's result broke that whenever
+// the thread was descheduled between tasks: piscina's suite (test-is-buffer-transferred)
+// failed that way on a 2-CPU CI runner, on both cores. Vortex now guarantees the order;
+// piscina is not asserted here, because a task message that arrives while the worker is
+// still in its poll callback is delivered in that callback, and on Linux CI it was.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -10,15 +12,14 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const Vortex = require('../../dist/main.js');
-const Piscina = require('piscina');
 const filename = fileURLToPath(new URL('../../compat/piscina-5.3.2/test/fixtures/eval.js', import.meta.url));
 
 const busy = (ms) => `{const e=Date.now()+${ms};while(Date.now()<e);}`;
-const impls = [['piscina', Piscina, {}], ['vortex js core', Vortex, { core: 'js' }], ['vortex rust core', Vortex, { core: 'rust' }]];
+const cores = ['js', 'rust'];
 
-for (const [label, Pool, extra] of impls) {
-  test(`a timer due during a task fires before the next task starts (${label})`, async () => {
-    const pool = new Pool({ filename, minThreads: 1, maxThreads: 1, atomics: 'disabled', ...extra });
+for (const core of cores) {
+  test(`a timer due during a task fires before the next task starts (${core} core)`, async () => {
+    const pool = new Vortex({ filename, minThreads: 1, maxThreads: 1, atomics: 'disabled', core });
     try {
       for (let round = 0; round < 3; round++) {
         // The second task is queued (or staged in the worker's inbox) before the first ends.

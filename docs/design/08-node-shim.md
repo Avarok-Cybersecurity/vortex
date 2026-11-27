@@ -231,8 +231,8 @@ Three defects found while measuring (the third by CI):
   thread now wakes on `MSG_WAKE` alone (it arrived first anyway), and a drain that saw
   one wakes again when it ends.
 - With `atomics: 'disabled'` the worker took its next task in the same turn as the last
-  result. piscina starts each task from a port message, so a timers phase always comes
-  between; a 5 ms timer that came due while the thread was descheduled ran after the next
+  result. piscina starts each task from a port message, so a timers phase usually comes
+  between (not always: a message that arrives during the poll callback is taken in it); a 5 ms timer that came due while the thread was descheduled ran after the next
   task here. Worker logs from a 2-CPU runner showed `pump` returning 15-27 ms after the
   result and the next task starting before the timer. The next task now starts from an
   immediate queued by an immediate (a self-message is not enough: after a `waitAsync`

@@ -60,7 +60,7 @@ Nothing has been published yet. Everything below will make up the first release,
 - With `atomics: 'disabled'` a worker started its next task in the same event-loop turn
   as the last one's result, ahead of timers that came due during the task (both cores;
   piscina's `test-is-buffer-transferred` failed on a loaded 2-CPU runner). The next task
-  now waits for a timers phase, as a piscina task message does
+  now waits for a timers phase, as a piscina task message usually does
   (`js/test/task-turns.test.mjs`). Disabled-mode throughput drops to piscina's level.
 - `npm run test:js` on Node 20, which does not expand globs in `--test`.
 

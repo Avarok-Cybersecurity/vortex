@@ -55,7 +55,7 @@ export class WorkerRuntime {
 
   /** After a task: blocking mode goes on at once (piscina's atomics loop does too). Without
    * blocking, piscina starts each task from a port message, so timers that came due during
-   * the task run first. Here the next task starts from an immediate queued by an immediate:
+   * the task usually run first. Here the next task starts from an immediate queued by an immediate:
    * one queued during the check phase runs on the next iteration, after its timers phase. */
   #next (): void {
     if (this.blocking) {
