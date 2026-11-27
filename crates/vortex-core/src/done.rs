@@ -20,8 +20,6 @@ impl<'a> DoneSet<'a> {
         let word = slot as usize / 32;
         self.words[word].fetch_or(1 << (slot % 32), Ordering::Release);
         self.summary[word / 32].fetch_or(1 << (word % 32), Ordering::Release);
-        self.seq
-            .fetch_add(crate::futex::WAKE_STEP, Ordering::SeqCst);
     }
 
     /// Main thread. Calls `f` once per slot marked since the last drain; returns how many.

@@ -155,9 +155,14 @@ impl<'a> MainWaiter<'a> {
 
     /// Worker, after `DoneSet::mark`.
     /// True if the main thread was armed and this call woke it.
+    ///
+    /// `seq` advances only here, after the swap: a completion the main thread drained
+    /// before it armed can then never leave the armed main thread waiting on a value
+    /// that already includes that completion's advance (the wake would be spent).
     pub fn notify(&self, seq: &AtomicU32, futex: &impl Futex) -> bool {
         fence(Ordering::SeqCst);
         if self.waiting.load(Ordering::SeqCst) != 0 && self.waiting.swap(0, Ordering::SeqCst) != 0 {
+            seq.fetch_add(crate::futex::WAKE_STEP, Ordering::SeqCst);
             futex.wake(seq, 1);
             return true;
         }

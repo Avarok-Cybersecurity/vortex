@@ -120,7 +120,7 @@ One single-producer, single-consumer ring per worker:
 A worker that completes a task:
 1. sets the slot's bit in its done word;
 2. sets the word's bit in the summary;
-3. advances DONE_SEQ by `WAKE_STEP` (section 8).
+3. notifies the main waiter (section 8), which is the only place DONE_SEQ advances.
 
 The drain swaps each summary word to 0, then each announced word to 0. It reports the
 tickets in ascending slot order and writes them to the out buffer.
@@ -148,8 +148,13 @@ for `Atomics.waitAsync`, or -1 if work is present).
 Main waiter:
 - `arm` reads DONE_SEQ, sets MAIN_WAITING, re-checks the summary, and returns the value
   to wait on, or -1 if completions are pending.
-- A completing worker that swaps MAIN_WAITING from 1 to 0 notifies DONE_SEQ. It reports
-  2 from `finish_assigned`, against 1 for a plain delivery and 0 for a write-off.
+- A completing worker that swaps MAIN_WAITING from 1 to 0 then advances DONE_SEQ and
+  notifies it. It reports 2 from `finish_assigned`, against 1 for a plain delivery and 0
+  for a write-off.
+- DONE_SEQ advances after the swap, never with the completion: otherwise a completion
+  the main thread drained before arming could advance DONE_SEQ before `arm` reads it
+  and swap MAIN_WAITING after, spending the wake on nothing and leaving the main thread
+  waiting with the next completion stranded (`loom_main_wait.rs`).
 
 The idle spin (sync atomics) reads no clock:
 - it spins `budget * spinsPerUs` iterations of the work check, where `spinsPerUs` is

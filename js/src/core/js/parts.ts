@@ -74,7 +74,6 @@ export function markDone (v: Views, slot: number): void {
   const wi = slot >>> 5;
   Atomics.or(v.w32, v.plan.doneWords + wi, (1 << (slot & 31)) >>> 0);
   Atomics.or(v.w32, v.plan.doneSummary + (wi >>> 5), (1 << (wi & 31)) >>> 0);
-  Atomics.add(v.w32, DONE_SEQ, WAKE_STEP);
 }
 
 /** Calls `f` once per slot marked since the last drain; returns how many. */
@@ -194,6 +193,8 @@ export function armMain (v: Views): number {
 /** Worker, after markDone: true if the main thread was armed and this woke it. */
 export function notifyMain (v: Views): boolean {
   if (Atomics.load(v.w32, MAIN_WAITING) !== 0 && Atomics.exchange(v.w32, MAIN_WAITING, 0) !== 0) {
+    // DONE_SEQ advances only here, after the exchange (park.rs MainWaiter::notify).
+    Atomics.add(v.w32, DONE_SEQ, WAKE_STEP);
     Atomics.notify(v.i32, DONE_SEQ, 1);
     return true;
   }
