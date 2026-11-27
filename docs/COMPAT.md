@@ -40,6 +40,7 @@ any of them. If you find another one, it is a bug in this page or in vortex.
 | Per-worker histogram (`workerHistogram`) | Run time measured in the worker with microsecond resolution. | Run time rounded to whole milliseconds before it is recorded. |
 | Histogram percentiles | Log-linear buckets: exact below 128 µs, then 64 sub-buckets per power of two, so values have at most 1.6 % relative error. Empty histograms read like empty Node.js histograms (`min` 9223372036854776, `max` 0, `mean`/`stddev` `NaN`, percentiles 0, all in ms). | Node.js `RecordableHistogram` (HDR, 3 significant digits). |
 | Results when a worker exits | A result the worker finished before it exited is delivered (resolved), even if the `'exit'` event arrives before the main thread has read it. | The task is rejected with `worker exited with code: N` if the result message had not been processed yet. |
+| An argument structured clone refuses, submitted while every worker is busy | Rejected at once, when the task is staged behind a busy worker (see Prefetch below), with the same `DataCloneError`. | Rejected later, when a worker frees up and the task is dispatched. |
 | Result for an unknown task | `'error'` event with `Unexpected result from Worker for slot N`. vortex never expects to emit it. | `Unexpected message from Worker: …` |
 
 ## Same behaviour, different mechanism
@@ -58,12 +59,23 @@ These are listed so that nobody mistakes them for differences.
   the worker for every task, exactly as in piscina, including the skip queue for abortable
   tasks, `stricterFIFO`, and eager spawning. The chosen worker receives the task
   through its own inbox in shared memory and is woken only if it sleeps.
+- **Prefetch.** With the default balancer and queue and one task per worker, while every
+  worker is busy the head of the queue is staged in a busy worker's inbox, behind its
+  current task. The worker starts it only once nothing else is in flight, which is
+  exactly when piscina would dispatch it. Until then it still counts as queued
+  (`queueSize`, `maxQueue`), it can be withdrawn and placed elsewhere (a worker that goes
+  idle with nothing queued takes it; a worker that dies or is removed gives it back),
+  and `destroy()` and a forced `close()` reject it as they reject queued tasks. Tasks
+  with an abort signal or a transfer list are never staged; a custom `loadBalancer` or
+  `taskQueue`, or `concurrentTasksPerWorker > 1`, turns prefetch off.
 - **Completion.** Workers mark finished tasks in a shared bitmap. The main thread keeps
   one `Atomics.waitAsync` outstanding and settles every finished task in one batch,
-  each inside its own `AsyncResource` (`'Piscina.Task'`).
+  each inside its own `AsyncResource` (`'Piscina.Task'`). A worker whose completion
+  finds the main thread waiting also posts a one-word wake on its port, which reaches
+  the main thread sooner; while the main thread is busy no message is sent.
 - **Wait and run time.** The pool's `waitTime` and `runTime` histograms are recorded
   at the same points as in piscina: at dispatch, and when the task settles on the main
-  thread.
+  thread. A staged task counts as dispatched when the task ahead of it settles.
 - **Environment switches.** Workers honour `PISCINA_DISABLE_ATOMICS=1` and
   `PISCINA_ENABLE_ASYNC_ATOMICS=1`, as in piscina.
 - **Handler lookup.** As in piscina: `import()` first, so a CommonJS module becomes a

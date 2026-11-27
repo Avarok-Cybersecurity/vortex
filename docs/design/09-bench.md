@@ -98,3 +98,59 @@ returns an object, which the ablation pools cannot carry.
   - Re-measure after each change.
 - **Language:** the honest options are a plain-JS core (measured equal or faster), or
   keeping Rust only if a later workload shows a wasm win.
+
+## Fix series (after the coordinator's go)
+
+Each fix was measured on its own: every step's `dist/` was snapshotted
+(`steps/<label>/`, run as `vortex@<label>`) and interleaved with the step before it and
+with piscina inside the same gated repetitions, because load on the bench machine
+drifts between runs. Same machine, Node v22.23.3, same gate, 5 repetitions, medians.
+
+| Step | Change | echo 4t | echo 8t | obj 4t | spin50 4t | spin50 8t | p50 µs 4t | p99 µs 4t |
+|---|---|---|---|---|---|---|---|---|
+| s0 → s1 | balancer view built once per worker | 120k → 166k | 99k → 127k | 106k → 137k | 50.5k → 52.2k | 67.6k → 86.8k | 17.7 → 16.8 | 37.4 → 34.4 |
+| s1 → s2 | clock read every 64 spin iterations | 166k → 163k | 127k → 127k | 137k → 139k | 52.2k → 52.1k | 86.8k → 88.8k | 16.8 → 16.0 | 34.4 → 30.6 |
+| s2 → s3 | push prefetch | 164k → 252k | (load spike) | 137k → 196k | 52.5k → 76.2k | (load spike) | 16.0 → 16.0 | 31.1 → 31.3 |
+| s3 → s4 | per-task path trimmed | 255k → 297k | 166k → 187k | 201k → 230k | 75.4k → 76.6k | 126k → 139k | 16.0 → 17.1 | 39.7 → 31.0 |
+| s4 → s5 | hybrid completion wake | 300k → 404k | 187k → 256k | 231k → 290k | 76.6k → 76.2k | 143k → 144k | 16.3 → 6.4 | 30.6 → 29.8 |
+
+The s2 → s3 8-thread cells ran during a load spike (up to 14.9, one cell discarded,
+piscina itself fell about 30 %). The final run below measures s3's effect inside s0 → s5.
+
+### Before and after (one run, all implementations interleaved)
+
+Raw: `bench/results/final-t{4,8}.jsonl`. Load 2.6–4.5, no cell discarded.
+
+| workload | thr | vortex before (s0) | vortex after (s5) | piscina | tinypool | workerpool | mini push | mini pull | mini JS push | mini push + port completion |
+|---|---|---|---|---|---|---|---|---|---|---|
+| echo | 4 | 122k | **397k** | 130k | 211k | 182k | 1.60M | 1.66M | 1.70M | 1.53M |
+| echo | 8 | 99k | **259k** | 106k | 182k | 165k | 1.38M | 1.10M | 1.82M | 1.29M |
+| obj | 4 | 107k | **289k** | 122k | 209k | 176k | — | — | — | — |
+| obj | 8 | 90k | **208k** | 105k | 179k | 157k | — | — | — | — |
+| spin50 (ideal 80k) | 4 | 50.2k | **76.4k** | 55.6k | 56.6k | 55.7k | 52.9k | 77.6k | 53.3k | 62.5k |
+| spin50 (ideal 160k) | 8 | 68.1k | **144.1k** | 83.2k | 98.7k | 90.1k | 90.2k | 154.2k | 91.0k | 108.2k |
+| latency p50 / p99 µs | 4 | 17.4 / 37.0 | **6.5 / 30.0** | 11.8 / 19.6 | 10.4 / 16.8 | 9.6 / 17.1 | 14.6 / 26.3 | 17.3 / 27.4 | 14.6 / 26.5 | 3.3 / 7.0 |
+| latency p50 / p99 µs | 8 | 18.7 / 42.5 | **6.9 / 29.0** | 13.7 / 24.2 | 10.5 / 17.1 | 9.5 / 17.8 | 14.6 / 26.5 | 23.7 / 49.5 | 14.6 / 26.5 | 3.4 / 7.9 |
+
+### What this shows, and what it does not
+
+- On these four workloads, on this machine, vortex after the fixes has the highest
+  throughput of the four full pools in every cell: 1.4–3.1× piscina, 1.2–1.9× tinypool.
+  It also has the lowest median latency (6.5 µs against 9.6–11.8 µs).
+- Its p99 latency (29–30 µs) is still the worst of the four (piscina 19.6–24.2,
+  workerpool 17.1–17.8).
+- Its median latency is not stable across repetitions: one of five repetitions per
+  thread count measured 13.9 / 13.2 µs, so a run can land near piscina's figure.
+- The minimal engines are still 4–7× faster on empty tasks. The remaining cost is the
+  piscina-compatible layer (TaskInfo AsyncResource, promises, events, the balancer
+  contract), most of it in native async-resource code that cannot be removed without
+  changing what async_hooks users observe.
+- Rust/wasm still contributes nothing measurable over plain JS (mini JS push equals or
+  beats mini wasm push in every cell). This is unchanged from the first run.
+- Pull mode stays an ablation. Push with prefetch reaches 95 % (4t) and 90 % (8t) of
+  ideal on spin50, against 97 % and 96 % for the stripped-down pull engine. That gap is
+  not enough to justify a second placement mode that would bypass custom balancers.
+- Not measured: other machines, OSes and Node versions; payloads over 240 bytes beyond
+  `obj`; transfers; abortable tasks (never staged); custom balancers or
+  `concurrentTasksPerWorker > 1` (prefetch off); `atomics: 'async'`; long mixed
+  workloads. The claim stops at these cells.
