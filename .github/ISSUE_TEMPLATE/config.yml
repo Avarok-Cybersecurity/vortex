@@ -1,0 +1,7 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Avarok-Cybersecurity/vortex/security/advisories/new
+    about: >-
+      A result delivered to the wrong caller or twice, memory outside the pool's region, or a
+      worker that outlives destroy(). Please report these privately. See SECURITY.md.

@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest an option, an API addition, or a workload to measure.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        vortex follows piscina 5.3.2's interface. Additions are possible (like `spin`), but
+        nothing may change what existing piscina code observes.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do, and where vortex stops you.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like it to do
+      description: A sketch of the option or API, with its default.
+      render: ts
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Constraints this must respect
+      options:
+        - label: Code written for piscina 5.3.2 behaves the same with this change
+        - label: If it is a performance request, it names a workload that can be measured

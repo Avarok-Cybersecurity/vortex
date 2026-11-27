@@ -1,0 +1,40 @@
+version: 2
+updates:
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - "dependencies"
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - "dependencies"
+    ignore:
+      # vortex is a drop-in replacement for exactly piscina 5.3.2, and compat/ vendors that
+      # version's test suite. piscina moves only together with the suite and docs/COMPAT.md,
+      # by hand. tinypool and workerpool are benchmark references: a new version changes
+      # what the published numbers compare against, so they move with a new bench run.
+      - dependency-name: "piscina"
+      - dependency-name: "tinypool"
+      - dependency-name: "workerpool"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(ci)"
+    labels:
+      - "dependencies"
+      - "ci"
