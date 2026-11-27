@@ -57,7 +57,7 @@
     "compat:vortex": "node scripts/compat.mjs vortex",
     "compat:vortex-rust": "node scripts/compat.mjs vortex-rust",
     "compat:piscina": "node scripts/compat.mjs piscina",
-    "test:js": "node --test --test-concurrency=4 'js/test/*.test.mjs'"
+    "test:js": "node --test --test-concurrency=4 js/test/*.test.mjs"
   },
   "devDependencies": {
     "@types/concat-stream": "2.0.3",
