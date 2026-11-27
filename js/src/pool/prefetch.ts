@@ -47,8 +47,7 @@ export function stageQueued (pool: ThreadPool): void {
       unshiftTask(pool, head);
       return;
     }
-    info.stageTask(head, ticket);
-    pool.staged++;
+    if (info.stageTask(head, ticket)) pool.staged++;
   }
 }
 

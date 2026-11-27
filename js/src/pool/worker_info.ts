@@ -108,12 +108,14 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
   }
 
   /** Writes the task into its reserved slot and queues it behind the current task. The
-   * argument stays on the task until it starts, so a withdrawn task can be placed again. */
-  stageTask (taskInfo: TaskInfo, ticket: number): void {
-    if (!this.#write(taskInfo, ticket, taskInfo.task)) return;
+   * argument stays on the task until it starts, so a withdrawn task can be placed again.
+   * False: it could not be written and has been rejected. */
+  stageTask (taskInfo: TaskInfo, ticket: number): boolean {
+    if (!this.#write(taskInfo, ticket, taskInfo.task)) return false;
     taskInfo.ticket = ticket;
     this.staged.push(taskInfo);
     this.transport.stage(ticket, this.record!, this);
+    return true;
   }
 
   /** The oldest staged task starts next on this worker: it becomes one of its tasks. */

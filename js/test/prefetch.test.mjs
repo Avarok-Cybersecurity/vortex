@@ -66,3 +66,14 @@ test('a task staged behind a long one moves to a worker that goes idle', async (
   assert.deepStrictEqual(order, ['short', 'next', 'long']);
   await pool.destroy();
 });
+
+test('a task that cannot be staged is rejected and leaves no count behind', async () => {
+  const pool = new Vortex({ filename, minThreads: 1, maxThreads: 1 });
+  const running = pool.run(busy(150));
+  await tick(20);
+  await assert.rejects(pool.run(() => {}), { name: 'DataCloneError' });
+  assert.strictEqual(pool.queueSize, 0);
+  await running;
+  assert.strictEqual(await pool.run('2'), 2);
+  await pool.destroy();
+});
