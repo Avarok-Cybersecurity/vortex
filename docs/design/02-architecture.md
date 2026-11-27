@@ -25,11 +25,11 @@ algorithm on it. JS owns everything that touches JS objects.
 | Component | Notes |
 |---|---|
 | Region layout | Header, per-worker records, slot table, arenas, rings, histograms; sized at pool construction from `maxThreads × concurrentTasksPerWorker`, grown only by the main thread. |
-| Slot allocator | Lock-free free list (tagged index, ABA-safe) of task slots; a slot holds header (state, flags, task id, worker id, timestamps) and an arena range for args/result. |
-| Dispatch ring | Bounded MPMC (Vyukov sequence-number ring). Main is the producer, workers consume. Capacity = arena capacity; with a custom `taskQueue` it is limited to in-flight capacity (6.3). |
-| Completion ring | Bounded MPSC; workers produce, main drains in batches. |
-| Per-worker push rings | SPSC, used only in custom-`loadBalancer` mode (2.5). |
-| Park / unpark | Adaptive spin, then `memory.atomic.wait32` (wasm instruction, no JS) on the worker's own futex word; producer issues `memory.atomic.notify` only when a parked-count says someone sleeps. |
+| Slot table | One state word per slot, `[generation:16][worker:12][state:4]`: a single CAS claims a task **and** records its owner. Slots are allocated and released only by the main thread (a plain stack in shared memory), each allocation advancing the generation. |
+| Dispatch queue | One producer (main), many consumers. A consumer never reserves a cell: it claims the *task* with one CAS on the slot word, then helps advance `head` with a CAS anyone may finish, so a consumer dying at any instruction blocks nothing. Tickets carry the generation, so entries of cancelled or recycled slots are skipped. Ring capacity is twice the slot count. (A sequence-number ring was rejected: a consumer dying between reserving and releasing a cell would block every producer.) |
+| Completion set | Two-level bitmap instead of a ring: a worker sets the slot's bit with one atomic OR, the main thread drains whole words in batches. The slot's `Done` word is the truth, so a worker dying mid-way loses nothing. |
+| Per-worker push rings | SPSC, used only in custom-`loadBalancer` mode (2.5). Not built yet. |
+| Park / unpark | Time-based adaptive spin (budget follows the observed gap between tasks, capped, decays to zero), then `memory.atomic.wait32` (no JS) on the worker's own futex word. Parked workers are bits in a mask; the producer notifies only when a bit is set, preferring the lowest index. Each store-then-load handshake is fenced with `fence(SeqCst)` (chapter 7). |
 | Worker accounting | In-flight count, abortable flag, parked flag, current slot ids (for recovery when a worker dies), idle-since timestamp for `idleTimeout`. |
 | Backpressure counters | `currentUsage`, capacity, needs-drain edge detection (events are fired by JS when Rust reports an edge). |
 | Timing | HDR-style log-linear histograms (runTime, waitTime, per-worker) with atomic bucket increments, recorded **in the worker** with no message; summaries computed in Rust on read. |
@@ -54,9 +54,12 @@ wasm-bindgen's threads setup) would deadlock every thread forever. So:
   (two-phase claim: record intent in the worker's own record, then CAS);
 - workers never allocate in shared memory; all structures are fixed arenas laid out by
   the main thread;
-- per-thread shadow stacks come from a stack pool owned by the main thread; the JS
-  loader sets `exports.__stack_pointer.value` after instantiation and the main
-  thread reclaims the stack on the worker's `'exit'`.
+- per-thread shadow stacks are a fixed region per worker index, reused by a
+  replacement worker. Until `__stack_pointer` is set, a fresh instance runs on the
+  linker's default stack, which **every** instance shares; so the main thread computes
+  each worker's stack top and passes it in, and the worker assigns
+  `exports.__stack_pointer.value` before calling any export.
+- wasm `i32` results are signed in JS; every `u32` result is read with `>>> 0`.
 - no wasm-bindgen: exports are plain `extern "C"` functions over integers, called
   through a ~60-line hand-written loader. This also avoids wasm-bindgen's per-thread
   TLS and allocator machinery.

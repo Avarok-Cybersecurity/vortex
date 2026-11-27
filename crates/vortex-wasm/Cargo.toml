@@ -1,0 +1,16 @@
+[package]
+name = "vortex-wasm"
+description = "wasm32 shared-memory build of vortex-core with a flat FFI for the JS shim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+vortex-core = { path = "../vortex-core" }
+
+[lints]
+workspace = true

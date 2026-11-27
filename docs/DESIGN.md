@@ -24,6 +24,8 @@ Status: phase 2 (core) in progress.
 5. [Phased plan and owner decisions](design/05-plan.md).
 6. [Where piscina spends per-task time](design/06-piscina-profile.md): CPU-profile
    shares (not benchmarks) behind the scheduling decisions.
+7. [The Rust core as built](design/07-core.md): protocols, why SeqCst fences,
+   histograms, verification record with negative controls, gaps for phase 2c.
 
 ## Decisions in one place
 

@@ -1,0 +1,16 @@
+[package]
+name = "vortex-core"
+description = "Lock-free shared-memory core of the vortex worker pool"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[target.'cfg(loom)'.dependencies]
+loom = "0.7"
+
+[lints]
+workspace = true

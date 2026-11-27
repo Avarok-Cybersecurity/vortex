@@ -1,0 +1,19 @@
+[package]
+name = "vortex-core-tests"
+description = "Concurrency models, property tests and stress tests for vortex-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+vortex-core = { path = "../vortex-core" }
+
+[dev-dependencies]
+proptest = "1.11"
+
+[target.'cfg(loom)'.dev-dependencies]
+loom = "0.7"
+
+[lints]
+workspace = true
