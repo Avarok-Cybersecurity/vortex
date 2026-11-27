@@ -48,6 +48,8 @@ export interface VortexExports extends MainExports, WorkerExports, StatsExports 
 export const NO_SLOT = 0xFFFFFFFF;
 export const EMPTY = 0xFFFFFFFF;
 export const INELIGIBLE = 0xFFFFFFFE;
+/** vortex_finish_assigned: delivered, and the main thread was waiting. */
+export const FINISH_MAIN_WOKEN = 2;
 
 /** Histogram ids of the FFI: run time, wait time, then one per worker record. */
 export const HIST_RUN = 0;

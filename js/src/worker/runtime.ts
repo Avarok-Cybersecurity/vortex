@@ -4,12 +4,12 @@ import { performance } from 'node:perf_hooks';
 import type { Transferable } from 'node:worker_threads';
 
 import type { StartupMessage } from '../protocol';
-import { MSG_RESULT, type ResultMessage, type ToWorker } from '../protocol';
+import { MSG_RESULT, MSG_WAKE, type ResultMessage, type ToWorker } from '../protocol';
 import { Errors } from '../errors';
 import { isMovable } from '../common';
 import { kTransferable, kValue } from '../symbols';
 import { Arena, LANE_ARENA } from '../wasm/codec';
-import { EMPTY, INELIGIBLE, u32, type VortexExports } from '../wasm/exports';
+import { EMPTY, FINISH_MAIN_WOKEN, INELIGIBLE, u32, type VortexExports } from '../wasm/exports';
 import { instantiate } from '../wasm/module';
 import { getHandler } from './handler';
 import { WorkerPort } from './port';
@@ -131,6 +131,7 @@ export class WorkerRuntime {
       this.#port.port.postMessage(message, transfer);
       this.#arena.writePortLane(ticket, 0);
     }
-    this.#v.vortex_finish_assigned(this.#base, this.#record, ticket, runUs);
+    const finished = u32(this.#v.vortex_finish_assigned(this.#base, this.#record, ticket, runUs));
+    if (finished === FINISH_MAIN_WOKEN) this.#port.port.postMessage({ k: MSG_WAKE });
   }
 }

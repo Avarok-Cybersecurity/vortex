@@ -130,11 +130,14 @@ impl<'a> MainWaiter<'a> {
     }
 
     /// Worker, after `DoneSet::mark`.
-    pub fn notify(&self, seq: &AtomicU32, futex: &impl Futex) {
+    /// True if the main thread was armed and this call woke it.
+    pub fn notify(&self, seq: &AtomicU32, futex: &impl Futex) -> bool {
         fence(Ordering::SeqCst);
         if self.waiting.load(Ordering::SeqCst) != 0 && self.waiting.swap(0, Ordering::SeqCst) != 0 {
             futex.wake(seq, 1);
+            return true;
         }
+        false
     }
 
     pub fn is_armed(&self) -> bool {

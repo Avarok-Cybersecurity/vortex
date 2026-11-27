@@ -5,7 +5,7 @@
 use crate::clock::Clock;
 use crate::dispatch::Pop;
 use crate::futex::Futex;
-use crate::pool::Core;
+use crate::pool::{Completion, Core};
 use crate::slot::{State, Ticket};
 use crate::slot_stage::Unstage;
 
@@ -68,7 +68,7 @@ impl<'a> Core<'a> {
         ticket: Ticket,
         run_us: u64,
         futex: &impl Futex,
-    ) -> bool {
+    ) -> Completion {
         self.complete(worker, ticket, run_us, futex)
     }
 

@@ -6,8 +6,8 @@ mod support;
 use support::{BlockingFutex, Region, config};
 use vortex_core::dispatch::Pop;
 use vortex_core::layout::Config;
-use vortex_core::pool::Core;
 use vortex_core::pool::HistId;
+use vortex_core::pool::{Completion, Core};
 use vortex_core::slot::{State, Ticket};
 
 /// An idle worker's next task (it never sees `Ineligible`).
@@ -38,7 +38,7 @@ fn an_assigned_task_reaches_only_its_worker_and_completes() {
     assert_eq!(next(&core, 0), None);
     assert_eq!(next(&core, 1), Some(t));
     assert_eq!(next(&core, 1), None);
-    assert!(core.finish_assigned(1, t, 9, &f));
+    assert_ne!(core.finish_assigned(1, t, 9, &f), Completion::WrittenOff);
     let mut got = vec![];
     core.drain(|x| got.push(x));
     assert_eq!(got, vec![t]);
@@ -82,8 +82,9 @@ fn a_written_off_task_cannot_be_finished_after_its_slot_is_reused() {
     core.release(old);
     let new = core.reserve().unwrap();
     core.assign(new, 1, 0, &f);
-    assert!(
-        !core.finish_assigned(0, old, 1, &f),
+    assert_eq!(
+        core.finish_assigned(0, old, 1, &f),
+        Completion::WrittenOff,
         "stale ticket must be refused"
     );
     assert_eq!(core.slots.word(new.slot()).state(), State::Running);
@@ -114,4 +115,28 @@ fn a_waiting_worker_with_work_present_does_not_wait() {
     core.assign(t, 0, 0, &f);
     assert_eq!(core.prepare_wait_assigned(0), None);
     assert!(!core.parking.is_parked(0));
+}
+
+#[test]
+fn a_completion_reports_whether_it_woke_a_waiting_main_thread() {
+    let region = Region::new(config(2, 1));
+    let core = region.core();
+    core.init();
+    let f = BlockingFutex::new();
+    let a = core.reserve().unwrap();
+    core.assign(a, 0, 0, &f);
+    assert_eq!(next(&core, 0), Some(a));
+    assert_eq!(
+        core.finish_assigned(0, a, 1, &f),
+        Completion::Delivered { main_woken: false }
+    );
+    core.drain(|t| core.release(t));
+    let b = core.reserve().unwrap();
+    core.assign(b, 0, 0, &f);
+    assert!(core.arm_main_wait().is_some());
+    assert_eq!(next(&core, 0), Some(b));
+    assert_eq!(
+        core.finish_assigned(0, b, 1, &f),
+        Completion::Delivered { main_woken: true }
+    );
 }

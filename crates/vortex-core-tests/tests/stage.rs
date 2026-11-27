@@ -6,6 +6,7 @@ mod support;
 
 use support::{BlockingFutex, Region, config};
 use vortex_core::dispatch::Pop;
+use vortex_core::pool::Completion;
 use vortex_core::slot::State;
 use vortex_core::slot_stage::Unstage;
 
@@ -27,7 +28,7 @@ fn a_staged_task_waits_while_its_worker_is_busy_then_runs() {
     assert_eq!(core.next_assigned(1, false), Pop::Claimed(t));
     assert_eq!(core.slots.word(t.slot()).state(), State::Running);
     assert_eq!(core.unstage(t, 1), Unstage::Started);
-    assert!(core.finish_assigned(1, t, 1, &f));
+    assert_ne!(core.finish_assigned(1, t, 1, &f), Completion::WrittenOff);
 }
 
 #[test]
@@ -56,7 +57,7 @@ fn a_staged_task_queues_behind_assigned_ones_in_order() {
     core.stage(b, 0, 0, &f);
     assert_eq!(core.next_assigned(0, false), Pop::Claimed(a));
     assert_eq!(core.next_assigned(0, true), Pop::Ineligible);
-    assert!(core.finish_assigned(0, a, 1, &f));
+    assert_ne!(core.finish_assigned(0, a, 1, &f), Completion::WrittenOff);
     assert_eq!(core.next_assigned(0, false), Pop::Claimed(b));
 }
 

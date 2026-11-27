@@ -25,6 +25,7 @@ export const MSG_TASK = 1;
 export const MSG_NUDGE = 2;
 export const MSG_RESULT = 3;
 export const MSG_DROP = 4;
+export const MSG_WAKE = 5;
 
 /** Main → worker: registers a (filename, name) pair under a numeric id. */
 export interface NameMessage { k: typeof MSG_NAME, id: number, filename: string, name: string }
@@ -38,4 +39,8 @@ export interface DropMessage { k: typeof MSG_DROP, ticket: number }
 export interface ResultMessage { k: typeof MSG_RESULT, ticket: number, result: unknown, error: unknown }
 
 export type ToWorker = NameMessage | TaskMessage | NudgeMessage | DropMessage;
-export type ToMain = ResultMessage;
+/** Worker → main: a completion found the main thread waiting; drain now (a port
+ * message reaches the main thread sooner than the resolution of its waitAsync). */
+export interface WakeMessage { k: typeof MSG_WAKE }
+
+export type ToMain = ResultMessage | WakeMessage;

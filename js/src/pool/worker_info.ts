@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import { Worker, receiveMessageOnPort, type MessagePort, type WorkerOptions } from 'node:worker_threads';
 
 import { Errors } from '../errors';
-import { MSG_DROP, MSG_NAME, MSG_NUDGE, MSG_TASK, type ResultMessage, type StartupMessage, type ToMain } from '../protocol';
+import { MSG_DROP, MSG_NAME, MSG_NUDGE, MSG_TASK, MSG_WAKE, type ResultMessage, type StartupMessage, type ToMain } from '../protocol';
 import type { TaskInfo } from '../queue/task_info';
 import { kWorkerData } from '../symbols';
 import { LANE_ARENA } from '../wasm/codec';
@@ -47,7 +47,10 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
     super();
     const { filename, ...options } = workerOptions;
     this.worker = new Worker(filename, options);
-    this.port.on('message', (m: ToMain) => { this.#results.set(m.ticket, m); });
+    this.port.on('message', (m: ToMain) => {
+      if (m.k === MSG_WAKE) this.transport.drain();
+      else this.#results.set(m.ticket, m);
+    });
   }
 
   get id (): number { return this.worker.threadId; }
@@ -200,7 +203,7 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
       const entry = receiveMessageOnPort(this.port);
       if (entry === undefined) throw new Error('vortex: a completed result is missing from the port');
       const m = entry.message as ToMain;
-      this.#results.set(m.ticket, m);
+      if (m.k !== MSG_WAKE) this.#results.set(m.ticket, m);
     }
   }
 

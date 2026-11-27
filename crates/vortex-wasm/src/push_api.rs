@@ -4,6 +4,7 @@ use crate::region::{JsClock, core_at};
 use crate::worker_api::{EMPTY, INELIGIBLE};
 use vortex_core::dispatch::Pop;
 use vortex_core::futex::WasmFutex;
+use vortex_core::pool::Completion;
 use vortex_core::slot::Ticket;
 use vortex_core::slot_stage::Unstage;
 
@@ -36,10 +37,16 @@ pub extern "C" fn vortex_next(base: u32, worker: u32, busy: u32) -> u32 {
     }
 }
 
-/// Worker: 1 if the result was accepted, 0 if the task was written off (drop it).
+/// Worker: 0 if the task was written off (drop the result), 1 if it was delivered, 2 if
+/// delivered and the main thread was waiting (it was woken; the caller may also post a
+/// wake message, which reaches the main thread sooner than the futex wake).
 #[unsafe(no_mangle)]
 pub extern "C" fn vortex_finish_assigned(base: u32, worker: u32, ticket: u32, run_us: f64) -> u32 {
-    core_at(base).finish_assigned(worker, Ticket(ticket), run_us as u64, &WasmFutex) as u32
+    match core_at(base).finish_assigned(worker, Ticket(ticket), run_us as u64, &WasmFutex) {
+        Completion::WrittenOff => 0,
+        Completion::Delivered { main_woken: false } => 1,
+        Completion::Delivered { main_woken: true } => 2,
+    }
 }
 
 /// Worker with nothing in flight, `atomics: 'sync'`: blocks until work may be present.
