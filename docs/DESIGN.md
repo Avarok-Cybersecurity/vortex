@@ -5,7 +5,7 @@ backpressure, timing) is Rust compiled to `wasm32-unknown-unknown` with shared m
 and whose public interface is a drop-in replacement for
 [piscina](https://github.com/piscinajs/piscina) **5.3.2**.
 
-Status: phase 1 (design). No implementation yet.
+Status: phase 2 (core) in progress.
 
 ## Chapters
 
@@ -21,7 +21,9 @@ Status: phase 1 (design). No implementation yet.
 4. [Proof plan](design/04-proof.md): piscina's own test suite run unmodified against
    vortex, the benchmark harness and its rules, Rust concurrency tests (loom, death
    injection).
-5. [Phased plan and owner questions](design/05-plan.md).
+5. [Phased plan and owner decisions](design/05-plan.md).
+6. [Where piscina spends per-task time](design/06-piscina-profile.md): CPU-profile
+   shares (not benchmarks) behind the scheduling decisions.
 
 ## Decisions in one place
 

@@ -68,8 +68,8 @@ Options are copied into a null-prototype object; unknown keys are ignored.
 **PCND note.** A drop-in replacement must reproduce these defaults, so they cannot be
 removed. vortex keeps them in exactly one module (`js/defaults.ts`) that is the
 compatibility specification itself, with a test asserting each value against this
-table. Nothing else in vortex may default anything. This is a principled exception
-for the owner to confirm (question Q5).
+table. Nothing else in vortex may default anything. The owner approved this exception
+(Q5, 2026-11-27).
 
 ## 1.4 `run(task, options?) → Promise<R>`
 
@@ -142,7 +142,7 @@ moved them under `histogram`. vortex follows the code.
 ## 1.8 Statics
 
 `Piscina.isWorkerThread`, `Piscina.workerData`, `Piscina.version` (vortex reports its
-own version; question Q6), `Piscina.Piscina`, `Piscina.FixedQueue`,
+own version, plus a vortex static `compatibleWith = '5.3.2'`; Q6), `Piscina.Piscina`, `Piscina.FixedQueue`,
 `Piscina.ArrayTaskQueue`, `Piscina.move(value)` (wraps ArrayBuffer / ArrayBufferView /
 MessagePort / Transferable in a movable marker; primitives returned as is),
 `transferableSymbol`, `valueSymbol`, `queueOptionsSymbol` (symbols must be the

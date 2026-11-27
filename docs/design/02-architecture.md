@@ -26,7 +26,7 @@ algorithm on it. JS owns everything that touches JS objects.
 |---|---|
 | Region layout | Header, per-worker records, slot table, arenas, rings, histograms; sized at pool construction from `maxThreads × concurrentTasksPerWorker`, grown only by the main thread. |
 | Slot allocator | Lock-free free list (tagged index, ABA-safe) of task slots; a slot holds header (state, flags, task id, worker id, timestamps) and an arena range for args/result. |
-| Dispatch ring | Bounded MPMC (Vyukov sequence-number ring). Main is the producer, workers consume. Capacity = in-flight capacity plus a small prefetch, so it never holds more than piscina would have dispatched. |
+| Dispatch ring | Bounded MPMC (Vyukov sequence-number ring). Main is the producer, workers consume. Capacity = arena capacity; with a custom `taskQueue` it is limited to in-flight capacity (6.3). |
 | Completion ring | Bounded MPSC; workers produce, main drains in batches. |
 | Per-worker push rings | SPSC, used only in custom-`loadBalancer` mode (2.5). |
 | Park / unpark | Adaptive spin, then `memory.atomic.wait32` (wasm instruction, no JS) on the worker's own futex word; producer issues `memory.atomic.notify` only when a parked-count says someone sleeps. |
@@ -85,6 +85,10 @@ Target size of the JS shim: under 1 000 lines total, every file ≤ 250 lines.
    parked, notifies one. Otherwise the task waits in the JS pending queue, unencoded,
    exactly as in piscina (so custom queues, `maxQueue`, `queueSize`, `stricterFIFO`,
    abort-while-queued keep their semantics).
+   With the default FIFO queue the dispatch ring also holds queued tasks (up to arena
+   capacity) so a worker takes its next task without a main-thread round trip; those
+   still count as queued, and abort is a slot CAS `Queued → Cancelled`. A custom
+   `taskQueue` disables this prefetch (chapter 6.3).
 2. A worker that finished a task, or is spinning, pops the slot (no main-thread
    involvement), decodes, calls the handler, encodes the result into the same slot,
    records timing into the histograms, pushes the slot id onto the completion ring,
