@@ -175,9 +175,11 @@ occasionally survives `terminate()` and spins forever, so `destroy()` never sett
   8 busy loops for contention, 48 GB Mac, Node 22.23.3.
 - Pre-existing: the s0 snapshot (before the Phase 3 fixes) hangs at the same rate.
   s0: 2/60 and 3/150; s5: 5/150 and 2/80.
-- Needs the tsx loader in the workers, as piscina's suite runs: without
-  `--import=tsx`, 0/100. `spin: false` (2/100) and `atomics: 'async'` (6/100) do not
-  avoid it. piscina itself: 0/150 in the same harness.
+- Needs source-map support plus the task's `eval`, not tsx itself. With piscina's
+  `eval.js` fixture: `--import=tsx` hangs as above; `--enable-source-maps` alone, 3/100;
+  no flags, 0/100 (twice). With tsx and a plain `while (true) {}` fixture (no `eval`),
+  0/100. `spin: false` (2/100) and `atomics: 'async'` (6/100) do not avoid it.
+  piscina itself: 0/150 with tsx and 0/100 with `--enable-source-maps`, same harness.
 - `NODE_DEBUG_NATIVE=worker`: Node logs `Worker 5 called Exit(1)` for the survivor
   but never `Exiting thread`; the other three exit. `sample` shows the survivor in JIT
   code: `MessagePort::OnMessage` → microtask checkpoint → the task's `eval` loop.
