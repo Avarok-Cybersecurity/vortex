@@ -13,6 +13,7 @@ export interface MainOps {
   vortex_unstage (base: number, ticket: number, worker: number): number
   vortex_drain (base: number): number
   vortex_release (base: number, ticket: number): void
+  vortex_release_drained (base: number, n: number): void
   vortex_recover (base: number, worker: number): number
   vortex_arm (base: number): number
 }

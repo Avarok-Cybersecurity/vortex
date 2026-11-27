@@ -7,8 +7,15 @@ import { Arena } from '../wasm/codec';
 import { type CoreApi, NO_SLOT, u32, histWorker } from '../core/api';
 import { coreLimits, createRegion, type Region, type RegionHandle } from '../core/backend';
 
-/** Receives the completion of a ticket it was handed (see `Transport.assign`). */
-export interface TicketOwner { complete (ticket: number): void }
+/** Receives the completion of a ticket it was handed (see `Transport.assign`): `read`
+ * takes the result while the slot is still held (null drops it), and `deliver` hands
+ * it on after the drain released every drained slot in one call. */
+export interface TicketOwner {
+  read (ticket: number): Completed | null
+  deliver (ticket: number, completed: Completed): void
+}
+
+export interface Completed { error: unknown, result: unknown }
 
 const STATE_RUNNING = 2;
 const STATE_STAGED = 5;
@@ -23,6 +30,7 @@ export class Transport {
   readonly #owners = new Map<number, TicketOwner>();
   readonly #i32: Int32Array;
   readonly #seqIndex: number;
+  readonly #outIndex: number;
   #armed = false;
 
   constructor (options: FilledOptions) {
@@ -45,6 +53,7 @@ export class Transport {
     this.arena = new Arena(memory, u32(v.vortex_arena(base)), SLOT_BYTES);
     this.#i32 = new Int32Array(memory.buffer);
     this.#seqIndex = u32(v.vortex_seq_addr(base)) >>> 2;
+    this.#outIndex = u32(v.vortex_out(base)) >>> 2;
     this.#freeRecords = Array.from({ length: this.records }, (_, i) => this.records - 1 - i);
   }
 
@@ -139,15 +148,26 @@ export class Transport {
     else queueMicrotask(wake);
   }
 
-  /** Delivers every completed task, then re-arms. Owners read results before release. */
+  /** Delivers every completed task, then re-arms: reads every result, releases every
+   * drained slot in one call, then delivers (so freed slots are reusable meanwhile). */
   drain (): void {
     const n = u32(this.v.vortex_drain(this.base));
-    const out = u32(this.v.vortex_out(this.base)) >>> 2;
-    const tickets = Array.from({ length: n }, (_, i) => u32(this.#i32[out + i]!));
-    for (const ticket of tickets) {
+    if (n === 0) return this.#arm();
+    const tickets = new Array<number>(n);
+    const owners = new Array<TicketOwner | undefined>(n);
+    const done = new Array<Completed | null>(n);
+    for (let i = 0; i < n; i++) {
+      const ticket = u32(this.#i32[this.#outIndex + i]!);
       const owner = this.#owners.get(ticket);
-      if (owner === undefined) this.v.vortex_release(this.base, ticket);
-      else owner.complete(ticket);
+      this.#owners.delete(ticket);
+      tickets[i] = ticket;
+      owners[i] = owner;
+      done[i] = owner === undefined ? null : owner.read(ticket);
+    }
+    this.v.vortex_release_drained(this.base, n);
+    for (let i = 0; i < n; i++) {
+      const completed = done[i];
+      if (completed != null) owners[i]!.deliver(tickets[i]!, completed);
     }
     this.#arm();
   }

@@ -68,6 +68,12 @@ export class JsCore implements CoreApi {
     releaseSlot(this.v, ticket);
   }
 
+  vortex_release_drained (_base: number, n: number): void {
+    const v = this.v;
+    invariant(n <= v.plan.config.slots, 'more releases than slots');
+    for (let i = 0; i < n; i++) releaseSlot(v, v.out[i]!);
+  }
+
   vortex_recover (_base: number, worker: number): number {
     const v = this.v;
     clearParked(v, worker);

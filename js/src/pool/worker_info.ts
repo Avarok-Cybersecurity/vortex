@@ -11,7 +11,7 @@ import { LANE_ARENA } from '../wasm/codec';
 import { histWorker } from '../core/api';
 import { summarize, type PiscinaHistogramSummary } from './histogram';
 import { AsynchronouslyCreatedResource } from './resource';
-import type { TicketOwner, Transport } from './transport';
+import type { Completed, TicketOwner, Transport } from './transport';
 
 export interface PiscinaWorker {
   id: number
@@ -175,21 +175,15 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
     return true;
   }
 
-  complete (ticket: number): void {
+  read (ticket: number): Completed | null {
+    if (this.destroyed) return null;
     const arena = this.transport.arena;
-    if (this.destroyed) {
-      this.transport.release(ticket);
-      return;
-    }
-    let error: unknown = null;
-    let result: unknown;
-    if (arena.lane(ticket) === LANE_ARENA) {
-      result = arena.read(ticket);
-    } else {
-      ({ error, result } = this.#takeResult(ticket));
-    }
-    this.transport.release(ticket);
-    this.onResult(this, ticket, error, result);
+    if (arena.lane(ticket) === LANE_ARENA) return { error: null, result: arena.read(ticket) };
+    return this.#takeResult(ticket);
+  }
+
+  deliver (ticket: number, completed: Completed): void {
+    this.onResult(this, ticket, completed.error, completed.result);
     if (this.taskInfos.size === 0) this.unref();
   }
 

@@ -80,7 +80,13 @@ function step (cores, m, pick) {
     ['unstage', any(placedStaged), (t) => (a, b) => u(a.vortex_unstage(b, t, m.placed.get(t).w)), (t, r) => { if (r === 1) m.placed.delete(t); }],
     ['next', (a, b) => u(a.vortex_next(b, w, x % 2)), (r) => { if (r !== EMPTY && r !== INELIGIBLE) { m.placed.delete(r); m.running.set(r, w); } }],
     ['finish', any([...m.running.keys()]), (t) => (a, b) => u(a.vortex_finish_assigned(b, m.running.get(t), t, 3 + x, x % 3)), (t) => m.running.delete(t)],
-    ['drain', (a, b, r) => { const n = u(a.vortex_drain(b)); const ts = outWords(r, n); ts.forEach((t) => a.vortex_release(b, t)); return ts.join(','); }, () => {}],
+    ['drain', (a, b, r) => {
+      const n = u(a.vortex_drain(b));
+      const ts = outWords(r, n);
+      if (x % 2 === 0) ts.forEach((t) => a.vortex_release(b, t));
+      else a.vortex_release_drained(b, n);
+      return ts.join(',');
+    }, () => {}],
     ['arm', (a, b) => a.vortex_arm(b) + ':' + a.vortex_prepare_wait(b, w), () => {}],
     ['recover', (a, b, r) => {
       a.vortex_withdraw(b, w);

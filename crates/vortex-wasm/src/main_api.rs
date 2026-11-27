@@ -129,6 +129,19 @@ pub extern "C" fn vortex_release(base: u32, ticket: u32) {
     core_at(base).release(Ticket(ticket));
 }
 
+/// Releases the first `n` tickets the last `vortex_drain` wrote to `vortex_out`: one
+/// call per drain instead of one per task.
+#[unsafe(no_mangle)]
+pub extern "C" fn vortex_release_drained(base: u32, n: u32) {
+    let core = core_at(base);
+    assert!(n <= core.layout.config.slots, "more releases than slots");
+    let out = region::out(base);
+    for i in 0..n as usize {
+        // SAFETY: i < n <= slots, and `out` holds `2 * slots` words.
+        core.release(Ticket(unsafe { out.add(i).read() }));
+    }
+}
+
 /// Writes `(ticket, state)` pairs (state 2 = running/lost, 3 = done/undelivered) for a
 /// dead worker to `vortex_out`; returns the pair count.
 #[unsafe(no_mangle)]

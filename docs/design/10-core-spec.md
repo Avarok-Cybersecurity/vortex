@@ -125,6 +125,10 @@ A worker that completes a task:
 The drain swaps each summary word to 0, then each announced word to 0. It reports the
 tickets in ascending slot order and writes them to the out buffer.
 
+`release_drained(n)` releases the first `n` tickets in the out buffer (`n` at most
+`slots`), so the shim pays one call per drain rather than one release per task: it
+reads every drained result, releases them all, then delivers.
+
 ## 8. Parking and the main waiter
 
 Parking (worker):
