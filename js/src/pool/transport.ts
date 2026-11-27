@@ -19,6 +19,7 @@ export class Transport {
   readonly records: number;
   readonly #freeRecords: number[];
   readonly #names = new Map<string, number>();
+  #lastName: { filename: string, name: string, id: number } | null = null;
   readonly #owners = new Map<number, TicketOwner>();
   readonly #i32: Int32Array;
   readonly #seqIndex: number;
@@ -78,12 +79,15 @@ export class Transport {
 
   /** Numeric id of a (filename, name) pair, stable for the pool's life. */
   nameId (filename: string, name: string): number {
+    const last = this.#lastName;
+    if (last !== null && last.filename === filename && last.name === name) return last.id;
     const key = `${filename}\0${name}`;
     let id = this.#names.get(key);
     if (id === undefined) {
       id = this.#names.size + 1;
       this.#names.set(key, id);
     }
+    this.#lastName = { filename, name, id };
     return id;
   }
 

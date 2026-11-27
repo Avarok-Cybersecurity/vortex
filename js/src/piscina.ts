@@ -43,7 +43,8 @@ export default class Piscina<T = unknown, R = unknown> extends EventEmitterAsync
     if (options === null || typeof options !== 'object') {
       return Promise.reject(new TypeError('options must be an object'));
     }
-    const o = withNullPrototype(options);
+    // The frozen defaults are already safe to read; any other object is copied first.
+    const o = options === runDefaults ? runDefaults : withNullPrototype(options);
     const transferList = o.transferList;
     const signal = o.signal ?? null;
     const filename = o.filename ?? null;

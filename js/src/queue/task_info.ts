@@ -40,7 +40,7 @@ export class TaskInfo extends AsyncResource implements Task {
   created: number;
   started: number;
   aborted = false;
-  #abortListener: () => void = () => { this.aborted = true; };
+  #abortListener: (() => void) | null = null;
   #abortCleaner: (() => void) | null = null;
 
   constructor (p: TaskInfoParameters, callback: TaskCallback) {
@@ -69,7 +69,7 @@ export class TaskInfo extends AsyncResource implements Task {
   }
 
   setAbortListener (signal: AbortSignalAny): void {
-    this.#abortCleaner = onabort(signal, this.#abortListener);
+    this.#abortCleaner = onabort(signal, this.#abortListener ?? (() => { this.aborted = true; }));
   }
 
   releaseTask (): unknown {

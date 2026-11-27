@@ -97,7 +97,7 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
   postTask (taskInfo: TaskInfo, ticket: number): void {
     if (!this.#write(taskInfo, ticket, taskInfo.releaseTask())) return;
     const busy = this.taskInfos.size > 0;
-    queueMicrotask(() => this.clearIdleTimeout());
+    if (this.idleTimeout !== null) queueMicrotask(() => this.clearIdleTimeout());
     taskInfo.workerInfo = this;
     taskInfo.ticket = ticket;
     this.taskInfos.set(ticket, taskInfo);

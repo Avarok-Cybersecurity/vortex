@@ -20,6 +20,7 @@ import { onWorkerAvailable } from './admission';
 import { prefetchApplies, promoteStaged, withdrawStaged } from './prefetch';
 
 const WORKER_ENTRY = resolve(__dirname, '..', 'worker.js');
+const RESOLVED = Promise.resolve();
 
 export class ThreadPool {
   readonly workers: AsynchronouslyCreatedResourcePool<WorkerInfo>;
@@ -188,6 +189,14 @@ export class ThreadPool {
 
   pendingCapacity (): number {
     return this.workers.pendingItems.size * this.options.concurrentTasksPerWorker;
+  }
+
+  readonly #maybeDrain = (): void => { this.maybeDrain(); };
+
+  /** maybeDrain from a microtask. Node's queueMicrotask allocates an AsyncResource per
+   * call; a resolved promise's job runs on the same queue in the same order. */
+  scheduleMaybeDrain (): void {
+    void RESOLVED.then(this.#maybeDrain);
   }
 
   maybeDrain (): void {

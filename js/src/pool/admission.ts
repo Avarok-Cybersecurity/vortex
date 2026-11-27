@@ -36,7 +36,15 @@ export function onWorkerAvailable (pool: ThreadPool, info: WorkerInfo): void {
   }
 }
 
+/** With the default balancer, no task can be placed while every worker is at its limit;
+ * walking the queue then only shifts and re-queues its head. */
+function anyWorkerHasRoom (pool: ThreadPool): boolean {
+  for (const w of pool.workers) if (w.currentUsage() < pool.options.concurrentTasksPerWorker) return true;
+  return false;
+}
+
 function distributeQueued (pool: ThreadPool): void {
+  if (pool.prefetch && pool.workers.size >= pool.options.maxThreads && !anyWorkerHasRoom(pool)) return;
   let workers: PiscinaWorker[] | null = null;
   while (pool.taskQueue.size > 0 || pool.skipQueue.length > 0) {
     // Tasks skipped earlier go first.
@@ -62,7 +70,7 @@ function distributeTask (pool: ThreadPool, task: TaskInfo, workers: PiscinaWorke
     pool.histogram?.recordWaitTime(now - task.created);
     task.started = now;
     target!.postTask(task, ticket);
-    queueMicrotask(() => pool.maybeDrain());
+    pool.scheduleMaybeDrain();
     return true;
   }
   returnUndistributedTask(pool, task, !pool.options.stricterFIFO);
@@ -110,7 +118,7 @@ export function runTask (pool: ThreadPool, task: unknown, request: TaskRequest, 
     if (taskInfo.started) pool.histogram?.recordRunTime(performance.now() - taskInfo.started);
     if (err !== null) reject(err);
     else resolve(result);
-    queueMicrotask(() => pool.maybeDrain());
+    pool.scheduleMaybeDrain();
   });
 
   if (signal != null) {
@@ -141,7 +149,7 @@ export function runTask (pool: ThreadPool, task: unknown, request: TaskRequest, 
       if (pool.workers.size < pool.options.maxThreads) pool.addNewWorker();
       stageQueued(pool);
     }
-    queueMicrotask(() => pool.maybeDrain());
+    pool.scheduleMaybeDrain();
     return promise;
   }
 
@@ -153,6 +161,6 @@ export function runTask (pool: ThreadPool, task: unknown, request: TaskRequest, 
     }
     stageQueued(pool);
   }
-  queueMicrotask(() => pool.maybeDrain());
+  pool.scheduleMaybeDrain();
   return promise;
 }
