@@ -11,9 +11,15 @@ export const IMPLS = ['vortex', 'piscina', 'tinypool', 'workerpool', 'mini-wasm-
 /** The ablation pools carry only lane-1 values (numbers, short strings). */
 export const LANE1_ONLY = new Set(['mini-wasm-push', 'mini-wasm-pull', 'mini-js-push']);
 
+/** `vortex@<label>`: a build snapshot in steps/<label>/dist, for paired A/B runs. */
+function vortexBuild (impl) {
+  const at = impl.indexOf('@');
+  return at === -1 ? '../dist/main.js' : `../steps/${impl.slice(at + 1)}/dist/main.js`;
+}
+
 export async function create (impl, fn, threads) {
-  if (impl === 'vortex' || impl === 'piscina') {
-    const Pool = impl === 'vortex' ? require('../dist/main.js') : require('piscina');
+  if (impl.startsWith('vortex') || impl === 'piscina') {
+    const Pool = impl === 'piscina' ? require('piscina') : require(vortexBuild(impl));
     const pool = new Pool({ filename: file(fn), minThreads: threads, maxThreads: threads });
     return { ready: Promise.resolve(), run: (a) => pool.run(a), close: () => pool.destroy() };
   }
