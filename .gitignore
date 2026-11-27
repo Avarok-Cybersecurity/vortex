@@ -1,3 +1,7 @@
 /target/
 node_modules/
 *.cpuprofile
+compat/piscina-5.3.2/dist/
+compat/piscina-5.3.2/node_modules/
+compat/piscina-5.3.2/package.json
+dist/

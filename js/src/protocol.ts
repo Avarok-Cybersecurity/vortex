@@ -1,0 +1,38 @@
+// Messages between the main thread and a worker. Steady-state requests and results
+// travel through shared memory; the port carries only what shared memory cannot.
+import type { MessagePort } from 'node:worker_threads';
+
+import type { RegionHandle } from './wasm/module';
+
+/** Sent by a worker on its parentPort once its default handler is loaded (piscina). */
+export const READY = '_WORKER_READY';
+
+export interface StartupMessage {
+  filename: string | null
+  name: string
+  port: MessagePort
+  atomics: 'sync' | 'async' | 'disabled'
+  niceIncrement: number
+  region: RegionHandle
+  record: number
+  stackTop: number
+  arena: number
+  slotBytes: number
+}
+
+export const MSG_NAME = 0;
+export const MSG_TASK = 1;
+export const MSG_NUDGE = 2;
+export const MSG_RESULT = 3;
+
+/** Main → worker: registers a (filename, name) pair under a numeric id. */
+export interface NameMessage { k: typeof MSG_NAME, id: number, filename: string, name: string }
+/** Main → worker: a task argument that lane 1 cannot carry. */
+export interface TaskMessage { k: typeof MSG_TASK, ticket: number, task: unknown }
+/** Main → worker: new work is in the inbox of a worker that is not parked. */
+export interface NudgeMessage { k: typeof MSG_NUDGE }
+/** Worker → main: a result or error that lane 1 cannot carry. */
+export interface ResultMessage { k: typeof MSG_RESULT, ticket: number, result: unknown, error: unknown }
+
+export type ToWorker = NameMessage | TaskMessage | NudgeMessage;
+export type ToMain = ResultMessage;

@@ -1,0 +1,132 @@
+// The main thread's side of the shared region: slots, worker records, task names and
+// the completion loop. One `Atomics.waitAsync` is outstanding while tasks are in
+// flight; when it resolves, every completed task is delivered in one batch.
+import type { FilledOptions } from '../config/options';
+import { MAX_IN_FLIGHT, RECORDS_PER_THREAD, SLOT_BYTES, SPIN_CAP_US, STACK_BYTES } from '../config/tuning';
+import { Arena } from '../wasm/codec';
+import { NO_SLOT, u32, histWorker } from '../wasm/exports';
+import { coreLimits, createRegion, type Region } from '../wasm/module';
+
+/** Receives the completion of a ticket it was handed (see `Transport.assign`). */
+export interface TicketOwner { complete (ticket: number): void }
+
+const STATE_RUNNING = 2;
+
+export class Transport {
+  readonly region: Region;
+  readonly arena: Arena;
+  readonly records: number;
+  readonly #freeRecords: number[];
+  readonly #names = new Map<string, number>();
+  readonly #owners = new Map<number, TicketOwner>();
+  readonly #i32: Int32Array;
+  readonly #seqIndex: number;
+  #armed = false;
+
+  constructor (options: FilledOptions) {
+    const { maxWorkers, maxSlots } = coreLimits();
+    const threads = Math.ceil(options.maxThreads);
+    if (threads * RECORDS_PER_THREAD > maxWorkers) {
+      throw new RangeError(`vortex: maxThreads must not exceed ${Math.floor(maxWorkers / RECORDS_PER_THREAD)}`);
+    }
+    this.records = threads * RECORDS_PER_THREAD;
+    const slots = Math.min(this.records * options.concurrentTasksPerWorker, MAX_IN_FLIGHT, maxSlots);
+    this.region = createRegion({
+      slots,
+      workers: this.records,
+      workerHistograms: options.workerHistogram,
+      spinCapUs: options.spin ? SPIN_CAP_US : 0,
+      slotBytes: SLOT_BYTES,
+      stackBytes: STACK_BYTES
+    });
+    const { exports: v, base, memory } = this.region;
+    this.arena = new Arena(memory, u32(v.vortex_arena(base)), SLOT_BYTES);
+    this.#i32 = new Int32Array(memory.buffer);
+    this.#seqIndex = u32(v.vortex_seq_addr(base)) >>> 2;
+    this.#freeRecords = Array.from({ length: this.records }, (_, i) => this.records - 1 - i);
+  }
+
+  get v (): Region['exports'] { return this.region.exports; }
+  get base (): number { return this.region.base; }
+
+  /** A free worker record, or null while every record belongs to a live or exiting worker. */
+  takeRecord (withHistogram: boolean): number | null {
+    const record = this.#freeRecords.pop();
+    if (record === undefined) return null;
+    if (withHistogram) this.v.vortex_hist_reset(this.base, histWorker(record));
+    return record;
+  }
+
+  stackTop (record: number): number {
+    return u32(this.v.vortex_stack_top(this.base, record));
+  }
+
+  /** After the record's worker exited: frees the slots it still held, then the record. */
+  releaseRecord (record: number): void {
+    const n = u32(this.v.vortex_recover(this.base, record));
+    const out = u32(this.v.vortex_out(this.base)) >>> 2;
+    const lost: number[] = [];
+    for (let i = 0; i < n; i++) {
+      // Done-but-undelivered slots are still in the completion set; drain frees them.
+      if (u32(this.#i32[out + 2 * i + 1]!) === STATE_RUNNING) lost.push(u32(this.#i32[out + 2 * i]!));
+    }
+    for (const ticket of lost) this.release(ticket);
+    this.#freeRecords.push(record);
+  }
+
+  /** Numeric id of a (filename, name) pair, stable for the pool's life. */
+  nameId (filename: string, name: string): number {
+    const key = `${filename}\0${name}`;
+    let id = this.#names.get(key);
+    if (id === undefined) {
+      id = this.#names.size + 1;
+      this.#names.set(key, id);
+    }
+    return id;
+  }
+
+  reserve (): number | null {
+    const ticket = u32(this.v.vortex_reserve(this.base));
+    return ticket === NO_SLOT ? null : ticket;
+  }
+
+  /** Hands a written slot to a worker record; `owner` receives its completion. */
+  assign (ticket: number, record: number, owner: TicketOwner): void {
+    this.#owners.set(ticket, owner);
+    this.v.vortex_assign(this.base, ticket, record, 0);
+    this.#arm();
+  }
+
+  release (ticket: number): void {
+    this.#owners.delete(ticket);
+    this.v.vortex_release(this.base, ticket);
+  }
+
+  /** Ensures one wake-up is pending while tickets are out. Completions found here are
+   * delivered from a microtask, never re-entrantly inside the caller. */
+  #arm (): void {
+    if (this.#armed || this.#owners.size === 0) return;
+    this.#armed = true;
+    const expected = this.v.vortex_arm(this.base);
+    const r = expected < 0 ? null : Atomics.waitAsync(this.#i32, this.#seqIndex, expected | 0);
+    const wake = (): void => {
+      this.#armed = false;
+      this.drain();
+    };
+    if (r !== null && r.async) void r.value.then(wake);
+    else queueMicrotask(wake);
+  }
+
+  /** Delivers every completed task, then re-arms. Owners read results before release. */
+  drain (): void {
+    const n = u32(this.v.vortex_drain(this.base));
+    const out = u32(this.v.vortex_out(this.base)) >>> 2;
+    const tickets = Array.from({ length: n }, (_, i) => u32(this.#i32[out + i]!));
+    for (const ticket of tickets) {
+      const owner = this.#owners.get(ticket);
+      if (owner === undefined) this.v.vortex_release(this.base, ticket);
+      else owner.complete(ticket);
+    }
+    this.#arm();
+  }
+}

@@ -1,0 +1,193 @@
+// The main thread's record of one worker thread (piscina's WorkerInfo), with tasks
+// carried through the shared region instead of one message per task.
+import assert from 'node:assert';
+import { Worker, receiveMessageOnPort, type MessagePort, type WorkerOptions } from 'node:worker_threads';
+
+import { Errors } from '../errors';
+import { MSG_NAME, MSG_NUDGE, MSG_TASK, type ResultMessage, type StartupMessage, type ToMain } from '../protocol';
+import type { TaskInfo } from '../queue/task_info';
+import { kWorkerData } from '../symbols';
+import { LANE_ARENA } from '../wasm/codec';
+import { histWorker } from '../wasm/exports';
+import { summarize, type PiscinaHistogramSummary } from './histogram';
+import { AsynchronouslyCreatedResource } from './resource';
+import type { TicketOwner, Transport } from './transport';
+
+export interface PiscinaWorker {
+  id: number
+  currentUsage: number
+  isRunningAbortableTask: boolean
+  histogram: PiscinaHistogramSummary | null
+  terminating: boolean
+  destroyed: boolean
+  [kWorkerData]: WorkerInfo
+}
+
+export type TaskResultHandler = (worker: WorkerInfo, ticket: number, error: unknown, result: unknown) => void;
+
+export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketOwner {
+  readonly worker: Worker;
+  readonly taskInfos = new Map<number, TaskInfo>();
+  idleTimeout: NodeJS.Timeout | null = null;
+  terminating = false;
+  destroyed = false;
+  record: number | null = null;
+  readonly #names = new Set<number>();
+  readonly #results = new Map<number, ResultMessage>();
+
+  constructor (
+    workerOptions: { filename: string } & WorkerOptions,
+    readonly port: MessagePort,
+    readonly transport: Transport,
+    readonly enableHistogram: boolean,
+    readonly onResult: TaskResultHandler
+  ) {
+    super();
+    const { filename, ...options } = workerOptions;
+    this.worker = new Worker(filename, options);
+    this.port.on('message', (m: ToMain) => { this.#results.set(m.ticket, m); });
+  }
+
+  get id (): number { return this.worker.threadId; }
+
+  onWorkerMessage (handler: (msg: unknown) => void): void { this.worker.on('message', handler); }
+  onWorkerError (handler: (err: Error) => void): void { this.worker.on('error', handler); }
+  onWorkerExit (handler: (code: number) => void): void { this.worker.on('exit', handler); }
+  onPortClose (handler: () => void): void { this.port.on('close', handler); }
+
+  /** Sends the startup message once a record is available for this worker. */
+  start (record: number, msg: Omit<StartupMessage, 'record' | 'stackTop'>): void {
+    this.record = record;
+    const startup: StartupMessage = { ...msg, record, stackTop: this.transport.stackTop(record) };
+    this.worker.postMessage(startup, [msg.port]);
+  }
+
+  workerRef (): this { this.worker.ref(); return this; }
+  workerUnref (): this { this.worker.unref(); return this; }
+  ref (): this { this.port.ref(); return this; }
+  unref (): this { this.port.unref(); return this; }
+
+  destroy (): void {
+    if (this.terminating || this.destroyed) return;
+    this.terminating = true;
+    this.clearIdleTimeout();
+    void this.worker.terminate();
+    this.port.close();
+    for (const taskInfo of this.taskInfos.values()) taskInfo.done(Errors.ThreadTermination());
+    this.taskInfos.clear();
+    this.terminating = false;
+    this.destroyed = true;
+    this.markAsDestroyed();
+  }
+
+  setIdleTimeout (handler: () => void, ms: number): void {
+    this.idleTimeout = setTimeout(handler, ms).unref();
+  }
+
+  clearIdleTimeout (): void {
+    if (this.idleTimeout != null) {
+      clearTimeout(this.idleTimeout);
+      this.idleTimeout = null;
+    }
+  }
+
+  /** Writes the task into its reserved slot and hands it to this worker. */
+  postTask (taskInfo: TaskInfo, ticket: number): void {
+    assert(!this.terminating && !this.destroyed);
+    assert(this.record !== null, 'a worker receives tasks only once it has a record');
+    const t = this.transport;
+    const nameId = t.nameId(taskInfo.filename, taskInfo.name);
+    try {
+      if (!this.#names.has(nameId)) {
+        this.port.postMessage({ k: MSG_NAME, id: nameId, filename: taskInfo.filename, name: taskInfo.name });
+        this.#names.add(nameId);
+      }
+      const task = taskInfo.releaseTask();
+      const transfer = taskInfo.transferList ?? [];
+      if (transfer.length > 0 || !t.arena.write(ticket, task, nameId)) {
+        this.port.postMessage({ k: MSG_TASK, ticket, task }, transfer);
+        t.arena.writePortLane(ticket, nameId);
+      }
+    } catch (err) {
+      // Unserializable argument or invalid transfer list (piscina rejects the task).
+      t.release(ticket);
+      taskInfo.done(err as Error);
+      return;
+    }
+    const busy = this.taskInfos.size > 0;
+    queueMicrotask(() => this.clearIdleTimeout());
+    taskInfo.workerInfo = this;
+    taskInfo.ticket = ticket;
+    this.taskInfos.set(ticket, taskInfo);
+    this.ref();
+    t.assign(ticket, this.record, this);
+    // A worker with tasks in flight is not parked: it learns of new work by message.
+    if (busy) this.port.postMessage({ k: MSG_NUDGE });
+  }
+
+  complete (ticket: number): void {
+    const arena = this.transport.arena;
+    if (this.destroyed) {
+      this.transport.release(ticket);
+      return;
+    }
+    let error: unknown = null;
+    let result: unknown;
+    if (arena.lane(ticket) === LANE_ARENA) {
+      result = arena.read(ticket);
+    } else {
+      ({ error, result } = this.#takeResult(ticket));
+    }
+    this.transport.release(ticket);
+    this.onResult(this, ticket, error, result);
+    if (this.taskInfos.size === 0) this.unref();
+  }
+
+  #takeResult (ticket: number): ResultMessage {
+    for (;;) {
+      const stashed = this.#results.get(ticket);
+      if (stashed !== undefined) {
+        this.#results.delete(ticket);
+        return stashed;
+      }
+      const entry = receiveMessageOnPort(this.port);
+      if (entry === undefined) throw new Error('vortex: a completed result is missing from the port');
+      const m = entry.message as ToMain;
+      this.#results.set(m.ticket, m);
+    }
+  }
+
+  isRunningAbortableTask (): boolean {
+    if (this.taskInfos.size !== 1) return false;
+    const [task] = this.taskInfos.values();
+    return task!.abortSignal != null;
+  }
+
+  currentUsage (): number {
+    return this.isRunningAbortableTask() ? Infinity : this.taskInfos.size;
+  }
+
+  popTask (ticket: number): TaskInfo | null {
+    const task = this.taskInfos.get(ticket) ?? null;
+    if (task != null) this.taskInfos.delete(ticket);
+    return task;
+  }
+
+  histogramSummary (): PiscinaHistogramSummary | null {
+    if (!this.enableHistogram || this.record === null) return null;
+    return summarize(this.transport.v, this.transport.base, histWorker(this.record));
+  }
+
+  get interface (): PiscinaWorker {
+    const worker = this;
+    return {
+      get id () { return worker.worker.threadId; },
+      get currentUsage () { return worker.currentUsage(); },
+      get isRunningAbortableTask () { return worker.isRunningAbortableTask(); },
+      get histogram () { return worker.histogramSummary(); },
+      get terminating () { return worker.terminating; },
+      get destroyed () { return worker.destroyed; },
+      [kWorkerData]: worker
+    };
+  }
+}
