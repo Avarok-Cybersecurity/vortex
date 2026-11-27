@@ -9,7 +9,7 @@ or the hook lock; benchmarks only in a granted window.
 | 1 | This design; reference clone; repo skeleton | S | Coordinator go |
 | 2a | Toolchain (`nightly` + `wasm32-unknown-unknown` + `rust-src`, pinned in `rust-toolchain.toml`); piscina per-task cost breakdown (profile, not benchmark: no window needed for a breakdown by `--cpu-prof` sample share) | S | Breakdown recorded; first wasm module with shared memory instantiated in two workers |
 | 2b | Rust core: `sync` facade, slot allocator, MPMC dispatch ring, MPSC completion ring, park/unpark, worker records, recovery; loom + death-injection models | L | All models green with negative controls |
-| 2c | JS shim, Node: pool, worker entry, loader, codec lanes 1 and 3, events, admission rules, close/destroy, abort, histograms | L | piscina 5.3.2 suite green unmodified (4.1) |
+| 2c | JS shim, Node: pool, worker entry, loader, codec lanes 1 and 3, events, admission rules, close/destroy, abort, histograms | L | piscina 5.3.2 suite green unmodified (4.1). Done: chapter 8, [COMPAT.md](../COMPAT.md) |
 | 2d | Codec lane 2 (`v8.serialize`) behind measurement; differential fuzz vs `structuredClone` | M | Kept only if it measurably wins; fuzz green |
 | 3 | `bench/` harness, ablations, first report | M | Report with load < 15 beside each number |
 | 4 | Tuning from the report (spin budget, batch sizes, ring sizing) | M | Each change justified by a before/after cell |

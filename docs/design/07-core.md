@@ -72,6 +72,11 @@ tests are green again.
 
 ## 7.4 Known gaps for phase 2c
 
+Phase 2c resolved the first and last items below with push placement (chapter 8.1):
+the main thread never offers an abortable task to a busy worker, and run time is
+recorded on the main thread at piscina's points. The two middle items remain for
+phase 3 measurement.
+
 - A busy worker that finds an abortable task at the head returns `Ineligible`, even
   if a non-abortable task waits behind it. piscina's `skipQueue` would hand that
   later task to the busy worker. The shim must reproduce this, for example with

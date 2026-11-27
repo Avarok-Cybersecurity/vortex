@@ -1,0 +1,132 @@
+# 8. The Node.js shim as built (phase 2c)
+
+The shim is strict TypeScript in `js/src/`, compiled to CommonJS in `dist/` (as piscina
+ships), plus a generated `dist/esm-wrapper.mjs`. It passes piscina 5.3.2's suite
+unmodified; [COMPAT.md](../COMPAT.md) lists every behaviour difference.
+
+## 8.1 One decision changed from chapter 2: placement is push, always
+
+Chapter 2.4 planned pull scheduling for the default balancer: workers claim tasks from
+the shared ring, and the ring prefetches queued tasks. Phase 2c ships **push placement
+for every pool**. The balancer, the default `LeastBusyBalancer` or a custom one, picks
+the worker for each task, exactly as in piscina. The main thread then writes the slot
+and hands the ticket to that worker's **inbox**, a single-producer single-consumer ring
+in shared memory (`crates/vortex-core/src/inbox.rs`). It wakes the worker only if it
+is parked.
+
+Why: piscina's observable semantics are defined by its push model. That covers
+`currentUsage`, `isRunningAbortableTask`, the skip queue for abortable tasks,
+`stricterFIFO`, eager spawning, abort of a started task by terminating its worker, and
+`close({ force })` sparing started tasks. Reproducing them on top of pull means
+re-deriving each one from slot states. Push makes them exact by construction. It also
+removes two items from the chapter 7.4 gaps: the abortable-head `Ineligible` gap does
+not arise (the main thread never offers an abortable task to a busy worker), and run
+time is recorded at piscina's points.
+
+What push costs: a worker with `concurrentTasksPerWorker = 1` waits for the main
+thread between tasks, as in piscina. Pull prefetch removes that round trip. It stays
+in the core, still tested (`dispatch.rs`, the loom models, `smoke.mjs`), and becomes a
+**phase 4 ablation**: it is kept only if the benchmark shows it wins, and only for pools
+whose semantics it cannot change (default balancer, default queue).
+
+## 8.2 Per-task path
+
+1. `run()` validates (piscina's messages, `config/options.ts`), creates the `TaskInfo`
+   (`'Piscina.Task'` AsyncResource), and applies piscina's admission rules
+   (`pool/admission.ts`).
+2. The balancer chooses a worker. A slot is reserved; if none is free, the task goes
+   back to the queue (COMPAT: 4096 in flight).
+3. The argument goes into the slot (lane 1, `wasm/codec.ts`) or, failing that, onto the
+   worker's port (lane 3, with the transfer list). A `(filename, name)` pair is sent
+   once per worker as a numeric id.
+4. `vortex_assign` marks the slot `Running` for that worker, pushes the ticket into its
+   inbox, and wakes the worker if its parked bit is set. A worker that already has
+   tasks in flight is not parked, so it gets a one-word nudge on its port. This is the
+   only per-task message in steady state, and only when `concurrentTasksPerWorker > 1`.
+5. The worker pops the ticket, decodes, calls the handler, and writes the result into the
+   slot or onto the port. Then `vortex_finish_assigned` marks it done and notifies the
+   main thread, but only if the main thread is waiting.
+6. The main thread's single `Atomics.waitAsync` resolves. It drains every completed ticket
+   (`pool/transport.ts`), reads each result, releases the slot, and settles the promise
+   in its async scope. Then it re-arms.
+
+## 8.3 Workers
+
+`worker/runtime.ts` runs one loop. It starts every task in its inbox. If none are in
+flight, it waits:
+
+- **`atomics: 'sync'`**: `vortex_idle_wait_assigned` spins up to the adaptive budget,
+  then blocks in `memory.atomic.wait32`, as piscina blocks in `Atomics.wait`.
+- **`'async'` and `'disabled'`**: one `Atomics.waitAsync` on its futex word, using
+  `vortex_prepare_wait` / `vortex_withdraw`, the split form of `park` (loom model
+  `an_asynchronously_waiting_worker_receives_every_assigned_task`). The event loop keeps
+  running.
+
+A blocking wait and an asynchronous wait are never outstanding together on the same
+word. A notify could wake the wrong one, and the blocked thread would sleep through
+its work.
+
+## 8.4 Worker records
+
+A record is a worker index: wasm shadow stack, inbox, futex word, parked bit, and
+optional histogram. A terminated worker keeps its record until its `'exit'` event,
+because until then it may still pop from its inbox or write into a slot. At exit,
+`vortex_recover` returns the slots it still held. `Running` slots are released;
+`Done` slots stay in the completion set and drain frees them. Then the inbox is reset
+and the record returns to the free list. Records number twice `ceil(maxThreads)`. If
+none is free, a new worker's startup waits for the next exit (`js/test/records.test.mjs`).
+
+A late result from a written-off worker is refused by generation (`SlotTable::complete`),
+so it can never land in a reused slot (`push.rs`, control C13).
+
+## 8.5 Files
+
+| Path | Role |
+|---|---|
+| `config/defaults.ts` | The only implicit defaults (Q5, Q7), tested against piscina 5.3.2 |
+| `config/tuning.ts` | Sizing constants (slot bytes, stack bytes, spin cap, records per thread, in-flight cap) |
+| `config/options.ts` | Validation (piscina's messages and order) and filling |
+| `wasm/{module,binary,exports,codec}.ts` | Compile once, size memory from the binary's own limits, typed FFI, lane 1 |
+| `pool/{thread_pool,admission,shutdown}.ts` | piscina's ThreadPool semantics |
+| `pool/{worker_info,resource,balancer,histogram,transport}.ts` | Worker records, readiness, balancer, histograms, region |
+| `queue/*` | `FixedQueue`, `ArrayTaskQueue`, `TaskInfo` |
+| `worker.ts`, `worker/*` | Worker entry, handler lookup, port, task loop |
+
+The shim is 35 files and about 1 930 lines of code (2 360 with comments and blank
+lines), against the under-1 000 that chapter 2.3 targeted. Most of the difference is
+piscina's own semantics, kept rule for rule.
+
+## 8.6 Verification record
+
+- piscina 5.3.2 suite, unmodified, `--test-concurrency=4`, Node.js 22.23.3: 149 pass,
+  5 skipped (by the suite's own conditions), 0 fail, in 15 consecutive runs. The
+  reference piscina gives the same counts through the same harness. A control that
+  corrupts lane-1 number decoding turns the suite red (`actual: 43, expected: 42`);
+  after a byte-identical restore it is green again.
+- `js/test/` (52 tests): defaults against piscina 5.3.2 for seven option shapes, lane 1
+  against `structuredClone`, the binary limit reader, lane routing (200 primitive tasks
+  send no task message), record recycling under repeated aborts, limits, version.
+- Core: `push.rs` (5 tests), `loom_push.rs` (2 models), and everything from chapter 7.
+
+| Control | Break | Guard | Red reason |
+|---|---|---|---|
+| C10 | no fence in targeted `wake` | `loom_push` blocked model | deadlock |
+| C11 | no fence in `prepare` | `loom_push` async model | deadlock |
+| C12 | recovery keeps the inbox | `push` recovery test | stale ticket still queued |
+| C13 | completion ignores generation | `push` stale-ticket test | stale ticket accepted |
+| C14 | a piscina default drifts (`idleTimeout`) | `defaults.test.mjs` | `option idleTimeout` mismatch |
+| C15 | every task forced onto the port | `lanes.test.mjs` | 200 task messages instead of 0 |
+| C16 | records never released at exit | `records.test.mjs` | pool stranded, promise pending at loop exit |
+| C17 | lone surrogates accepted by lane 1 | `codec.test.mjs` | decline test fails |
+| C18 | reader skips past the end | `binary.test.mjs` | truncation misreported |
+
+Each control was restored with sha256 checked identical, the file touched, and its
+guard rerun green.
+
+## 8.7 Open items
+
+- Run the suite on Node.js 24 (its two dispose tests run only there). It is green
+  on 20.20.2, 22.23.3 and 25.1.0.
+- Phase 2d: lane 2 (`v8.serialize`) behind measurement.
+- Phase 4: pull prefetch ablation (8.1); slot size, spin cap and in-flight cap from
+  measurements.

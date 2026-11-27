@@ -5,7 +5,8 @@ backpressure, timing) is Rust compiled to `wasm32-unknown-unknown` with shared m
 and whose public interface is a drop-in replacement for
 [piscina](https://github.com/piscinajs/piscina) **5.3.2**.
 
-Status: phase 2 (core) in progress.
+Status: phases 2a–2c done (core, Node.js shim; piscina 5.3.2's suite passes
+unmodified). Behaviour differences: [COMPAT.md](COMPAT.md).
 
 ## Chapters
 
@@ -26,15 +27,18 @@ Status: phase 2 (core) in progress.
    shares (not benchmarks) behind the scheduling decisions.
 7. [The Rust core as built](design/07-core.md): protocols, why SeqCst fences,
    histograms, verification record with negative controls, gaps for phase 2c.
+8. [The Node.js shim as built](design/08-node-shim.md): push placement through
+   per-worker inboxes (and why it replaced pull for now), the per-task path, worker
+   waits, worker records, verification record with negative controls.
 
 ## Decisions in one place
 
 - Reference: piscina `v5.3.2` (commit `6c7e546`); 6.x is a later additive layer.
 - Shared state lives in one shared wasm memory; the main thread is the only allocator;
   workers never allocate and the core never takes a lock.
-- Workers pull tasks from a shared MPMC ring (default balancer); a custom
-  `loadBalancer` switches to per-worker push rings; a custom `taskQueue` replaces only
-  the pending tier.
+- The balancer (default or custom) places every task, as in piscina; the worker
+  receives it through its own shared-memory inbox. Pull from the shared ring with
+  prefetch stays in the core as a phase 4 ablation (chapter 8.1).
 - The main thread never blocks: one `Atomics.waitAsync` drains completions in batches.
 - Idle workers spin for an adaptive, capped budget, then park with
   `memory.atomic.wait32`.
