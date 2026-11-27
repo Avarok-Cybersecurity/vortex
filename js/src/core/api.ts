@@ -19,7 +19,7 @@ export interface MainOps {
 
 export interface WorkerOps {
   vortex_next (base: number, worker: number, busy: number): number
-  vortex_finish_assigned (base: number, worker: number, ticket: number, runUs: number): number
+  vortex_finish_assigned (base: number, worker: number, ticket: number, runUsLo: number, runUsHi: number): number
   vortex_idle_wait_assigned (base: number, worker: number, spinsPerUs: number): void
   vortex_spin_probe (base: number, worker: number, iterations: number): number
   vortex_prepare_wait (base: number, worker: number): number
@@ -34,7 +34,7 @@ export interface StatsOps {
   vortex_hist_mean (base: number, id: number): number
   vortex_hist_variance (base: number, id: number): number
   vortex_hist_percentile (base: number, id: number, percentile: number): number
-  vortex_hist_record (base: number, id: number, us: number): void
+  vortex_hist_record (base: number, id: number, usLo: number, usHi: number): void
   vortex_hist_reset (base: number, id: number): void
 }
 
@@ -54,6 +54,15 @@ export const FINISH_MAIN_WOKEN = 2;
 export const HIST_RUN = 0;
 export const HIST_WAIT = 1;
 export const histWorker = (record: number): number => 2 + record;
+
+/** Futex words advance by 2 (always even), so -1 as an i32 result never names one. */
+export const WAKE_STEP = 2;
+
+/** A non-negative µs count as the two u32 halves the core takes (exact below 2^53). */
+export function halves (us: number): [lo: number, hi: number] {
+  const n = Math.trunc(us);
+  return [n >>> 0, Math.floor(n / 0x100000000)];
+}
 
 export function u32 (value: number): number {
   return value >>> 0;

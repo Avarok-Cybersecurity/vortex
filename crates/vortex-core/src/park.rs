@@ -67,7 +67,7 @@ impl<'a> Parking<'a> {
                 let bit = m.isolate_lowest_one();
                 if mask.fetch_and(!bit, Ordering::SeqCst) & bit != 0 {
                     let w = mi * 32 + bit.trailing_zeros() as usize;
-                    self.words[w].fetch_add(1, Ordering::SeqCst);
+                    self.words[w].fetch_add(crate::futex::WAKE_STEP, Ordering::SeqCst);
                     futex.wake(&self.words[w], 1);
                     return true;
                 }
@@ -106,7 +106,7 @@ impl<'a> Parking<'a> {
         if !self.is_parked(worker) || !self.clear(w) {
             return false;
         }
-        self.words[w].fetch_add(1, Ordering::SeqCst);
+        self.words[w].fetch_add(crate::futex::WAKE_STEP, Ordering::SeqCst);
         futex.wake(&self.words[w], 1);
         true
     }

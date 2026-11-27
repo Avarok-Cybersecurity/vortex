@@ -147,8 +147,9 @@ pub extern "C" fn vortex_recover(base: u32, worker: u32) -> u32 {
     n as u32
 }
 
-/// Value for `Atomics.waitAsync(seq, value)`, or -1 when completions are pending.
+/// Value for `Atomics.waitAsync(seq, value)` (as i32), or -1 when completions are
+/// pending; futex words are always even (`WAKE_STEP`), so -1 is never a value.
 #[unsafe(no_mangle)]
-pub extern "C" fn vortex_arm(base: u32) -> f64 {
-    core_at(base).arm_main_wait().map_or(-1.0, f64::from)
+pub extern "C" fn vortex_arm(base: u32) -> i32 {
+    core_at(base).arm_main_wait().map_or(-1, |v| v as i32)
 }

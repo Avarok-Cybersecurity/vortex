@@ -1,7 +1,7 @@
 // Histogram summaries in piscina's shape (milliseconds), computed by the core over
 // microsecond samples. An empty histogram reads like an empty Node.js
 // RecordableHistogram, which piscina exposes directly.
-import { HIST_RUN, HIST_WAIT, type StatsOps } from '../core/api';
+import { HIST_RUN, HIST_WAIT, halves, type StatsOps } from '../core/api';
 
 export interface PiscinaHistogramSummary {
   average: number, mean: number, stddev: number, min: number, max: number
@@ -56,8 +56,8 @@ export class PiscinaHistogramHandler {
   get waitTimeSummary (): PiscinaHistogramSummary { return summarize(this.v, this.base, HIST_WAIT); }
   get runTimeCount (): number { return this.v.vortex_hist_count(this.base, HIST_RUN); }
 
-  recordRunTime (ms: number): void { this.v.vortex_hist_record(this.base, HIST_RUN, toHistogramIntegerNano(ms)); }
-  recordWaitTime (ms: number): void { this.v.vortex_hist_record(this.base, HIST_WAIT, toHistogramIntegerNano(ms)); }
+  recordRunTime (ms: number): void { this.v.vortex_hist_record(this.base, HIST_RUN, ...halves(toHistogramIntegerNano(ms))); }
+  recordWaitTime (ms: number): void { this.v.vortex_hist_record(this.base, HIST_WAIT, ...halves(toHistogramIntegerNano(ms))); }
   resetRunTime (): void { this.v.vortex_hist_reset(this.base, HIST_RUN); }
   resetWaitTime (): void { this.v.vortex_hist_reset(this.base, HIST_WAIT); }
 }

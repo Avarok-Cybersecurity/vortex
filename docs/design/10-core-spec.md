@@ -120,7 +120,7 @@ One single-producer, single-consumer ring per worker:
 A worker that completes a task:
 1. sets the slot's bit in its done word;
 2. sets the word's bit in the summary;
-3. increments DONE_SEQ.
+3. advances DONE_SEQ by `WAKE_STEP` (section 8).
 
 The drain swaps each summary word to 0, then each announced word to 0. It reports the
 tickets in ascending slot order and writes them to the out buffer.
@@ -134,7 +134,10 @@ Parking (worker):
 4. wait on the word;
 5. clear the bit.
 
-Waking (producer): if the worker's bit is set and this call clears it, increment the
+Futex words (DONE_SEQ and the park words) advance by `WAKE_STEP` = 2, so they are always
+even and the i32 result -1 never names a value.
+
+Waking (producer): if the worker's bit is set and this call clears it, advance the
 word and notify one waiter. `prepare`/`withdraw` are the non-blocking form (the value
 for `Atomics.waitAsync`, or -1 if work is present).
 
@@ -169,7 +172,15 @@ Readings:
 - mean and variance use its median value;
 - min and max are exact.
 
-## 10. What differs between the cores
+## 10. Call signatures
+
+Every hot-path operation takes and returns only i32 values, so V8 can use its fast
+JS-to-wasm wrappers: a wait value comes back as an i32 (-1 means "do not wait"), and a
+µs count crosses as two u32 halves (`lo`, `hi`; exact below 2^53). The histogram
+readers (mean, variance, percentile, min, max) return f64: they read u64 values, run
+only when a summary is requested, and an i64 would cross as a BigInt.
+
+## 11. What differs between the cores
 
 Only the cost of an operation differs. The Rust core:
 - pays a JS-to-wasm crossing per call (it imports nothing but its memory);

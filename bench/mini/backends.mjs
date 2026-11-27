@@ -89,7 +89,7 @@ export function attachWorker (backend, handle, w) {
   const spins = Math.max(1, Math.round(SPIN_PROBE_ITERATIONS / Math.max((performance.now() - t0) * 1000, 1)));
   return {
     next: pull ? () => u(v.vortex_take(base, w, 0, now())) : () => u(v.vortex_next(base, w, 0)),
-    finish: pull ? (t, us) => v.vortex_finish(base, w, t, us) : (t, us) => v.vortex_finish_assigned(base, w, t, us),
+    finish: pull ? (t, us) => v.vortex_finish(base, w, t, us) : (t, us) => v.vortex_finish_assigned(base, w, t, us >>> 0, Math.floor(us / 0x100000000)),
     idle: pull ? () => v.vortex_idle_wait(base, w, spins) : () => v.vortex_idle_wait_assigned(base, w, spins),
     arena: new Arena(handle.memory, handle.arena, SLOT_BYTES),
     empty: EMPTY

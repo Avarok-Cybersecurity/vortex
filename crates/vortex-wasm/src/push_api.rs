@@ -41,8 +41,15 @@ pub extern "C" fn vortex_next(base: u32, worker: u32, busy: u32) -> u32 {
 /// delivered and the main thread was waiting (it was woken; the caller may also post a
 /// wake message, which reaches the main thread sooner than the futex wake).
 #[unsafe(no_mangle)]
-pub extern "C" fn vortex_finish_assigned(base: u32, worker: u32, ticket: u32, run_us: f64) -> u32 {
-    match core_at(base).finish_assigned(worker, Ticket(ticket), run_us as u64, &WasmFutex) {
+pub extern "C" fn vortex_finish_assigned(
+    base: u32,
+    worker: u32,
+    ticket: u32,
+    run_us_lo: u32,
+    run_us_hi: u32,
+) -> u32 {
+    let run_us = (run_us_hi as u64) << 32 | run_us_lo as u64;
+    match core_at(base).finish_assigned(worker, Ticket(ticket), run_us, &WasmFutex) {
         Completion::WrittenOff => 0,
         Completion::Delivered { main_woken: false } => 1,
         Completion::Delivered { main_woken: true } => 2,
@@ -63,12 +70,13 @@ pub extern "C" fn vortex_spin_probe(base: u32, worker: u32, iterations: u32) -> 
 }
 
 /// Worker that must not block: value for `Atomics.waitAsync` on `vortex_park_word`,
-/// or -1 when work is already present. After the wait resolves, call `vortex_withdraw`.
+/// as i32, or -1 when work is already present (park words are even, so -1 is never a
+/// value). After the wait resolves, call `vortex_withdraw`.
 #[unsafe(no_mangle)]
-pub extern "C" fn vortex_prepare_wait(base: u32, worker: u32) -> f64 {
+pub extern "C" fn vortex_prepare_wait(base: u32, worker: u32) -> i32 {
     core_at(base)
         .prepare_wait_assigned(worker)
-        .map_or(-1.0, f64::from)
+        .map_or(-1, |v| v as i32)
 }
 
 #[unsafe(no_mangle)]

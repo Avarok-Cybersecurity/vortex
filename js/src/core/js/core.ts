@@ -11,6 +11,8 @@ import {
 } from './parts';
 import { CANCELLED, DONE, RUNNING, STAGED, Views, genOf, invariant, stateOf, word, workerOf } from './views';
 
+const joinHalves = (lo: number, hi: number): number => (hi >>> 0) * 0x100000000 + (lo >>> 0);
+
 export class JsCore implements CoreApi {
   constructor (readonly v: Views) {}
 
@@ -107,12 +109,12 @@ export class JsCore implements CoreApi {
     return EMPTY;
   }
 
-  vortex_finish_assigned (_base: number, worker: number, ticket: number, runUs: number): number {
+  vortex_finish_assigned (_base: number, worker: number, ticket: number, runUsLo: number, runUsHi: number): number {
     const v = this.v;
     const running = word(ticket >>> 16, worker, RUNNING);
     const done = word(ticket >>> 16, worker, DONE);
     if (Atomics.compareExchange(v.w32, v.plan.states + (ticket & 0xFFFF), running, done) !== running) return 0;
-    if (v.plan.config.workerHistograms) hist.record(v, 2 + worker, runUs);
+    if (v.plan.config.workerHistograms) hist.record(v, 2 + worker, joinHalves(runUsLo, runUsHi));
     markDone(v, ticket & 0xFFFF);
     return notifyMain(v) ? 2 : 1;
   }
@@ -163,6 +165,6 @@ export class JsCore implements CoreApi {
   vortex_hist_mean (_base: number, id: number): number { return hist.mean(this.v, id); }
   vortex_hist_variance (_base: number, id: number): number { return hist.variance(this.v, id); }
   vortex_hist_percentile (_base: number, id: number, p: number): number { return hist.percentile(this.v, id, p); }
-  vortex_hist_record (_base: number, id: number, us: number): void { hist.record(this.v, id, us); }
+  vortex_hist_record (_base: number, id: number, usLo: number, usHi: number): void { hist.record(this.v, id, joinHalves(usLo, usHi)); }
   vortex_hist_reset (_base: number, id: number): void { hist.reset(this.v, id); }
 }

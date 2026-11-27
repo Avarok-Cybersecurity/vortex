@@ -2,6 +2,7 @@
 // (freelist.rs), inboxes (inbox.rs), completion set (done.rs), parking and the main
 // waiter (park.rs). Every function takes the region's views.
 import { DONE_SEQ, FREE_TOP, HEAD, MAIN_WAITING, TAIL } from '../layout';
+import { WAKE_STEP } from '../api';
 import { FREE, Views, genOf, invariant, stateOf, word } from './views';
 
 // ---- free list (main thread only) ----
@@ -73,7 +74,7 @@ export function markDone (v: Views, slot: number): void {
   const wi = slot >>> 5;
   Atomics.or(v.w32, v.plan.doneWords + wi, (1 << (slot & 31)) >>> 0);
   Atomics.or(v.w32, v.plan.doneSummary + (wi >>> 5), (1 << (wi & 31)) >>> 0);
-  Atomics.add(v.w32, DONE_SEQ, 1);
+  Atomics.add(v.w32, DONE_SEQ, WAKE_STEP);
 }
 
 /** Calls `f` once per slot marked since the last drain; returns how many. */
@@ -122,7 +123,7 @@ function isParked (v: Views, worker: number): boolean {
 /** Producer, after giving `worker` work through its inbox: wakes it only if parked. */
 export function wake (v: Views, worker: number): void {
   if (!isParked(v, worker) || !clearParked(v, worker)) return;
-  Atomics.add(v.w32, v.plan.parkWords + worker, 1);
+  Atomics.add(v.w32, v.plan.parkWords + worker, WAKE_STEP);
   Atomics.notify(v.i32, v.plan.parkWords + worker, 1);
 }
 
@@ -135,7 +136,7 @@ export function wakeOne (v: Views): void {
       const low = (m & -m) >>> 0;
       if ((Atomics.and(v.w32, v.plan.parkMask + mi, ~low >>> 0) & low) !== 0) {
         const w = mi * 32 + (31 - Math.clz32(low));
-        Atomics.add(v.w32, v.plan.parkWords + w, 1);
+        Atomics.add(v.w32, v.plan.parkWords + w, WAKE_STEP);
         Atomics.notify(v.i32, v.plan.parkWords + w, 1);
         return;
       }

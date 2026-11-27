@@ -2,6 +2,10 @@
 
 use crate::sync::AtomicU32;
 
+/// Every futex word (DONE_SEQ, the park words) advances by this step, so it is always
+/// even and an odd value such as -1 as i32 can never name it.
+pub const WAKE_STEP: u32 = 2;
+
 /// Futex contract: `wait` blocks while `word == expected` and **may return spuriously**;
 /// every caller re-checks its condition. `wake` wakes up to `count` waiters on `word`.
 pub trait Futex {
