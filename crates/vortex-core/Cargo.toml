@@ -4,6 +4,10 @@ description = "Lock-free shared-memory core of the vortex worker pool"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords = ["thread-pool", "lock-free", "shared-memory", "worker-pool", "no-std"]
+categories = ["concurrency", "no-std::no-alloc", "wasm"]
 publish.workspace = true
 
 [lib]
