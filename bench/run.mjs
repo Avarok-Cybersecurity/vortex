@@ -12,6 +12,8 @@ import { WORKLOADS } from './workloads.mjs';
 
 const LOAD_LIMIT = 15;
 const MAX_ATTEMPTS = 4;
+/** A cell takes seconds; one still running after two minutes has hung. */
+const CELL_TIMEOUT_MS = 120000;
 const [repsArg, threadsArg, out, implArg, workloadArg] = process.argv.slice(2);
 if (!repsArg || !threadsArg || !out) throw new Error('usage: run.mjs <reps> <threads> <out.jsonl> [impls] [workloads]');
 const impls = implArg ? implArg.split(',') : IMPLS;
@@ -45,12 +47,19 @@ for (let rep = 0; rep < Number(repsArg); rep++) {
       if (LANE1_ONLY.has(impl) && workload === 'obj') continue;
       for (let attempt = 1; ; attempt++) {
         const before = await waitForGate();
-        const line = execFileSync(process.execPath, [cellScript, impl, workload, threadsArg], { encoding: 'utf8', timeout: 600000 });
+        let result;
+        try {
+          result = JSON.parse(execFileSync(process.execPath, [cellScript, impl, workload, threadsArg], { encoding: 'utf8', timeout: CELL_TIMEOUT_MS }));
+        } catch (err) {
+          // A cell that hangs or crashes is a result (a defect to report), not a reason to stop.
+          if (err.signal !== 'SIGTERM' && err.status == null) throw err;
+          result = { impl, workload, threads: Number(threadsArg), failed: err.signal === 'SIGTERM' ? 'timeout' : `exit ${err.status}` };
+        }
         const after = gate();
-        const record = { ...JSON.parse(line), rep, attempt, ...machine, before, after, valid: ok(after) };
+        const record = { ...result, rep, attempt, ...machine, before, after, valid: result.failed === undefined && ok(after) };
         appendFileSync(out, JSON.stringify(record) + '\n');
-        process.stderr.write(`${impl} ${workload} rep ${rep} -> ${record.valid ? 'kept' : 'DISCARDED'} (load ${before.load1.toFixed(2)} -> ${after.load1.toFixed(2)})\n`);
-        if (record.valid) break;
+        process.stderr.write(`${impl} ${workload} rep ${rep} -> ${record.valid ? 'kept' : result.failed !== undefined ? `FAILED (${result.failed})` : 'DISCARDED'} (load ${before.load1.toFixed(2)} -> ${after.load1.toFixed(2)})\n`);
+        if (record.valid || result.failed !== undefined) break;
         if (attempt === MAX_ATTEMPTS) throw new Error(`${impl} ${workload}: gate failed ${MAX_ATTEMPTS} times`);
       }
     }

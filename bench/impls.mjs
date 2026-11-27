@@ -37,6 +37,7 @@ export async function create (impl, fn, threads) {
     const pool = workerpool.pool(file('wp'), { minWorkers: threads, maxWorkers: threads, workerType: 'thread' });
     return { ready: Promise.resolve(), run: (a) => pool.exec(fn, [a]), close: () => pool.terminate(true) };
   }
+  if (!impl.startsWith('mini-')) throw new Error(`unknown implementation: ${impl}`);
   // mini-<backend>[+pw][+pm]: wake an idle worker by port message (pw), deliver
   // completions to the main thread by port message (pm).
   const [backend, ...flags] = impl.slice('mini-'.length).split('+');

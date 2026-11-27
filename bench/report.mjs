@@ -2,7 +2,9 @@
 // Valid cells only; median with min-max over repetitions, load range beside each.
 import { readFileSync } from 'node:fs';
 
-const rows = readFileSync(process.argv[2], 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.valid);
+const all = readFileSync(process.argv[2], 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+const rows = all.filter((r) => r.valid);
+for (const r of all.filter((x) => x.failed !== undefined)) console.log(`FAILED cell: ${r.impl} ${r.workload} rep ${r.rep} (${r.failed})`);
 const groups = new Map();
 for (const r of rows) {
   const key = `${r.workload}|${r.impl}`;
