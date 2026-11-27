@@ -215,7 +215,7 @@ Rust core cheap to call:
    a 30-byte limit). f64 exports were considered too, so the change did not move any
    call off the generic wrapper.
 
-Two defects found while measuring:
+Three defects found while measuring (the third by CI):
 
 - Main-thread lost wake-up (both cores, every earlier build). A worker advanced
   `DONE_SEQ` with its done bits and swapped `MAIN_WAITING` afterwards; a completion the
@@ -230,4 +230,11 @@ Two defects found while measuring:
 - A `MSG_WAKE` read off a port while a drain took port results was discarded. The main
   thread now wakes on `MSG_WAKE` alone (it arrived first anyway), and a drain that saw
   one wakes again when it ends.
-
+- With `atomics: 'disabled'` the worker took its next task in the same turn as the last
+  result. piscina starts each task from a port message, so a timers phase always comes
+  between; a 5 ms timer that came due while the thread was descheduled ran after the next
+  task here. Worker logs from a 2-CPU runner showed `pump` returning 15-27 ms after the
+  result and the next task starting before the timer. The next task now starts from an
+  immediate queued by an immediate (a self-message is not enough: after a `waitAsync`
+  wake libuv delivers it in the same poll pass). Blocking mode keeps going at once, as
+  piscina's atomics loop does.

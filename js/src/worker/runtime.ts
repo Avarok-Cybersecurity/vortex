@@ -36,6 +36,8 @@ export class WorkerRuntime {
   #armed = false;
   /** Idle-spin iterations per µs on this thread, calibrated once (blocking mode). */
   readonly #spinsPerUs: number;
+  /** Non-blocking mode: the next task waits for a turn of the event loop (see #next). */
+  #turnPending = false;
 
   /** `blocking`: idle waits block the thread (`atomics: 'sync'`). */
   constructor (msg: StartupMessage, readonly blocking: boolean) {
@@ -49,6 +51,19 @@ export class WorkerRuntime {
     this.#parkIndex = u32(this.#v.vortex_park_word(base, msg.record)) >>> 2;
     this.#spinsPerUs = blocking ? this.#calibrateSpin() : 0;
     msg.port.on('message', (m: ToWorker) => { if (this.#port.absorb(m)) this.pump(); });
+  }
+
+  /** After a task: blocking mode goes on at once (piscina's atomics loop does too). Without
+   * blocking, piscina starts each task from a port message, so timers that came due during
+   * the task run first. Here the next task starts from an immediate queued by an immediate:
+   * one queued during the check phase runs on the next iteration, after its timers phase. */
+  #next (): void {
+    if (this.blocking) {
+      this.pump();
+    } else if (!this.#turnPending) {
+      this.#turnPending = true;
+      setImmediate(() => setImmediate(() => { this.#turnPending = false; this.pump(); }));
+    }
   }
 
   /** Starts every task in the inbox, then waits for more if nothing is in flight. */
@@ -137,7 +152,7 @@ export class WorkerRuntime {
     this.#inFlight--;
     try {
       this.#respond(ticket, result, error, transfer, (performance.now() - start) * 1000);
-      this.pump();
+      this.#next();
     } catch (err) {
       queueMicrotask(() => { throw err; });
     }
