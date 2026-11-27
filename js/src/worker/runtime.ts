@@ -9,8 +9,8 @@ import { Errors } from '../errors';
 import { isMovable } from '../common';
 import { kTransferable, kValue } from '../symbols';
 import { Arena, LANE_ARENA } from '../wasm/codec';
-import { EMPTY, FINISH_MAIN_WOKEN, INELIGIBLE, u32, type VortexExports } from '../wasm/exports';
-import { instantiate } from '../wasm/module';
+import { type CoreApi, EMPTY, FINISH_MAIN_WOKEN, INELIGIBLE, u32 } from '../core/api';
+import { attachRegion } from '../core/backend';
 import { getHandler } from './handler';
 import { WorkerPort } from './port';
 
@@ -23,7 +23,7 @@ async function drainStdio (): Promise<void> {
 }
 
 export class WorkerRuntime {
-  readonly #v: VortexExports;
+  readonly #v: CoreApi;
   readonly #base: number;
   readonly #record: number;
   readonly #arena: Arena;
@@ -36,9 +36,8 @@ export class WorkerRuntime {
 
   /** `blocking`: idle waits block the thread (`atomics: 'sync'`). */
   constructor (msg: StartupMessage, readonly blocking: boolean) {
-    const { module, memory, base, epochMs } = msg.region;
-    this.#v = instantiate(module, memory, epochMs);
-    this.#v.__stack_pointer.value = msg.stackTop;
+    const { memory, base } = msg.region;
+    this.#v = attachRegion(msg.region, msg.record);
     this.#base = base;
     this.#record = msg.record;
     this.#arena = new Arena(memory, msg.arena, msg.slotBytes);

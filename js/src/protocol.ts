@@ -2,7 +2,7 @@
 // travel through shared memory; the port carries only what shared memory cannot.
 import type { MessagePort } from 'node:worker_threads';
 
-import type { RegionHandle } from './wasm/module';
+import type { RegionHandle } from './core/backend';
 
 /** Sent by a worker on its parentPort once its default handler is loaded (piscina). */
 export const READY = '_WORKER_READY';
@@ -15,7 +15,6 @@ export interface StartupMessage {
   niceIncrement: number
   region: RegionHandle
   record: number
-  stackTop: number
   arena: number
   slotBytes: number
 }

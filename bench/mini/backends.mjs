@@ -6,7 +6,8 @@ import { createRequire } from 'node:module';
 import { JsCore, jsCoreWords } from './js-core.mjs';
 
 const require = createRequire(import.meta.url);
-const { createRegion, instantiate, nowMs } = require('../../dist/wasm/module.js');
+const { createRustRegion: createRegion, instantiate } = require('../../dist/wasm/module.js');
+const { nowMs } = require('../../dist/core/clock.js');
 const { Arena } = require('../../dist/wasm/codec.js');
 const { SLOT_BYTES, STACK_BYTES, SPIN_CAP_US } = require('../../dist/config/tuning.js');
 
@@ -36,7 +37,7 @@ export function createMain (backend, { slots, workers }) {
     };
   }
   const region = createRegion({ slots, workers, workerHistograms: false, spinCapUs: SPIN_CAP_US, slotBytes: SLOT_BYTES, stackBytes: STACK_BYTES });
-  const { exports: v, base, memory, module, epochMs } = region;
+  const { api: v, base, memory, module, epochMs } = region;
   const out = () => u(v.vortex_out(base)) >>> 2;
   const i32 = new Int32Array(memory.buffer);
   const pull = backend === 'wasm-pull';

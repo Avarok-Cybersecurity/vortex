@@ -8,7 +8,7 @@ import { MSG_DROP, MSG_NAME, MSG_NUDGE, MSG_TASK, MSG_WAKE, type ResultMessage, 
 import type { TaskInfo } from '../queue/task_info';
 import { kWorkerData } from '../symbols';
 import { LANE_ARENA } from '../wasm/codec';
-import { histWorker } from '../wasm/exports';
+import { histWorker } from '../core/api';
 import { summarize, type PiscinaHistogramSummary } from './histogram';
 import { AsynchronouslyCreatedResource } from './resource';
 import type { TicketOwner, Transport } from './transport';
@@ -61,9 +61,9 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
   onPortClose (handler: () => void): void { this.port.on('close', handler); }
 
   /** Sends the startup message once a record is available for this worker. */
-  start (record: number, msg: Omit<StartupMessage, 'record' | 'stackTop'>): void {
+  start (record: number, msg: Omit<StartupMessage, 'record'>): void {
     this.record = record;
-    const startup: StartupMessage = { ...msg, record, stackTop: this.transport.stackTop(record) };
+    const startup: StartupMessage = { ...msg, record };
     this.worker.postMessage(startup, [msg.port]);
   }
 

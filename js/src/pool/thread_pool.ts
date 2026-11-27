@@ -31,7 +31,7 @@ export class ThreadPool {
   readonly maxCapacity: number;
   readonly start = performance.now();
   readonly #awaitingRecord: WorkerInfo[] = [];
-  readonly #startups = new Map<WorkerInfo, Omit<StartupMessage, 'record' | 'stackTop'>>();
+  readonly #startups = new Map<WorkerInfo, Omit<StartupMessage, 'record'>>();
   skipQueue: TaskInfo[] = [];
   readonly prefetch: boolean;
   /** Tasks staged in workers' inboxes; still queued for piscina's accounting. */
@@ -78,13 +78,13 @@ export class ThreadPool {
       workerData: o.workerData,
       trackUnmanagedFds: o.trackUnmanagedFds
     }, port1, this.transport, o.workerHistogram, (w, ticket, error, result) => this.#onResult(w, ticket, error, result));
-    const startup: Omit<StartupMessage, 'record' | 'stackTop'> = {
+    const startup: Omit<StartupMessage, 'record'> = {
       filename: o.filename,
       name: o.name,
       port: port2,
       atomics: o.atomics,
       niceIncrement: o.niceIncrement,
-      region: { module: this.transport.region.module, memory: this.transport.region.memory, base: this.transport.base, epochMs: this.transport.region.epochMs },
+      region: this.transport.handle,
       arena: this.transport.arena.offset,
       slotBytes: this.transport.arena.slotBytes
     };

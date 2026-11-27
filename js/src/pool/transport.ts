@@ -4,8 +4,8 @@
 import type { FilledOptions } from '../config/options';
 import { MAX_IN_FLIGHT, RECORDS_PER_THREAD, SLOT_BYTES, SPIN_CAP_US, STACK_BYTES } from '../config/tuning';
 import { Arena } from '../wasm/codec';
-import { NO_SLOT, u32, histWorker } from '../wasm/exports';
-import { coreLimits, createRegion, type Region } from '../wasm/module';
+import { type CoreApi, NO_SLOT, u32, histWorker } from '../core/api';
+import { coreLimits, createRegion, type Region, type RegionHandle } from '../core/backend';
 
 /** Receives the completion of a ticket it was handed (see `Transport.assign`). */
 export interface TicketOwner { complete (ticket: number): void }
@@ -26,14 +26,14 @@ export class Transport {
   #armed = false;
 
   constructor (options: FilledOptions) {
-    const { maxWorkers, maxSlots } = coreLimits();
+    const { maxWorkers, maxSlots } = coreLimits;
     const threads = Math.ceil(options.maxThreads);
     if (threads * RECORDS_PER_THREAD > maxWorkers) {
       throw new RangeError(`vortex: maxThreads must not exceed ${Math.floor(maxWorkers / RECORDS_PER_THREAD)}`);
     }
     this.records = threads * RECORDS_PER_THREAD;
     const slots = Math.min(this.records * options.concurrentTasksPerWorker, MAX_IN_FLIGHT, maxSlots);
-    this.region = createRegion({
+    this.region = createRegion(options.core, {
       slots,
       workers: this.records,
       workerHistograms: options.workerHistogram,
@@ -41,15 +41,21 @@ export class Transport {
       slotBytes: SLOT_BYTES,
       stackBytes: STACK_BYTES
     });
-    const { exports: v, base, memory } = this.region;
+    const { api: v, base, memory } = this.region;
     this.arena = new Arena(memory, u32(v.vortex_arena(base)), SLOT_BYTES);
     this.#i32 = new Int32Array(memory.buffer);
     this.#seqIndex = u32(v.vortex_seq_addr(base)) >>> 2;
     this.#freeRecords = Array.from({ length: this.records }, (_, i) => this.records - 1 - i);
   }
 
-  get v (): Region['exports'] { return this.region.exports; }
+  get v (): CoreApi { return this.region.api; }
   get base (): number { return this.region.base; }
+
+  /** What a worker needs to attach to the region. */
+  get handle (): RegionHandle {
+    const { core, memory, base, epochMs, module, stackTops } = this.region;
+    return { core, memory, base, epochMs, module, stackTops };
+  }
 
   /** A free worker record, or null while every record belongs to a live or exiting worker. */
   takeRecord (withHistogram: boolean): number | null {
@@ -57,10 +63,6 @@ export class Transport {
     if (record === undefined) return null;
     if (withHistogram) this.v.vortex_hist_reset(this.base, histWorker(record));
     return record;
-  }
-
-  stackTop (record: number): number {
-    return u32(this.v.vortex_stack_top(this.base, record));
   }
 
   /** After the record's worker exited: frees the slots it still held, then the record. */

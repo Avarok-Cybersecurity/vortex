@@ -1,37 +1,17 @@
-// Compiles the core once per process and creates one shared-memory region per pool.
+// The Rust core: compiled once per process; one shared-memory region per pool.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { performance } from 'node:perf_hooks';
 
+import { u32 } from '../core/api';
+import { nowMs } from '../core/clock';
+import { PAGE, type Config } from '../core/layout';
 import { memoryImportLimits, type MemoryLimits } from './binary';
-import { u32, type VortexExports } from './exports';
+import type { VortexExports } from './exports';
 
-const PAGE = 65536;
 const WASM_FILE = join(__dirname, '..', 'vortex_wasm.wasm');
-
-export interface RegionConfig {
-  slots: number
-  workers: number
-  workerHistograms: boolean
-  spinCapUs: number
-  slotBytes: number
-  stackBytes: number
-}
-
-/** Everything a worker needs to attach to a region (sent in its startup message). */
-export interface RegionHandle {
-  module: WebAssembly.Module
-  memory: WebAssembly.Memory
-  base: number
-  epochMs: number
-}
 
 interface Compiled { module: WebAssembly.Module, limits: MemoryLimits, planner: VortexExports }
 let compiled: Compiled | null = null;
-
-export function nowMs (): number {
-  return performance.timeOrigin + performance.now();
-}
 
 /** Instantiates the core against `memory`; the clock counts µs since `epochMs`. */
 export function instantiate (module: WebAssembly.Module, memory: WebAssembly.Memory, epochMs: number): VortexExports {
@@ -53,15 +33,21 @@ function compile (): Compiled {
   return compiled;
 }
 
-export function coreLimits (): { maxWorkers: number, maxSlots: number } {
-  const { planner } = compile();
-  return { maxWorkers: u32(planner.vortex_max_workers()), maxSlots: u32(planner.vortex_max_slots()) };
+/** The compiled module's planner, for checks that compare the cores. */
+export function rustPlanner (): VortexExports {
+  return compile().planner;
 }
 
-export interface Region extends RegionHandle { exports: VortexExports }
+export interface RustRegion {
+  module: WebAssembly.Module
+  memory: WebAssembly.Memory
+  base: number
+  epochMs: number
+  api: VortexExports
+}
 
 /** Creates a region in a memory sized exactly for it; throws on an invalid config. */
-export function createRegion (c: RegionConfig): Region {
+export function createRustRegion (c: Config): RustRegion {
   const { module, limits, planner } = compile();
   const args = [c.slots, c.workers, c.workerHistograms ? 1 : 0, c.spinCapUs, c.slotBytes, c.stackBytes] as const;
   const bytes = u32(planner.vortex_plan_bytes(...args));
@@ -72,8 +58,8 @@ export function createRegion (c: RegionConfig): Region {
   }
   const memory = new WebAssembly.Memory({ initial: limits.minPages, maximum: pages, shared: true });
   const epochMs = nowMs();
-  const exports = instantiate(module, memory, epochMs);
-  const base = u32(exports.vortex_create(...args));
+  const api = instantiate(module, memory, epochMs);
+  const base = u32(api.vortex_create(...args));
   if (base === 0) throw new Error('vortex: region creation failed');
-  return { module, memory, base, epochMs, exports };
+  return { module, memory, base, epochMs, api };
 }

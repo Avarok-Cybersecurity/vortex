@@ -140,6 +140,10 @@ a task that cannot be staged leaves no count). JS tests: 58.
 | C23 | queue-walk shortcut always taken | piscina suite | suite hangs (400 s bound) |
 | C24 | staged count incremented on a failed stage | prefetch count test | `queueSize` 1, expected 0 |
 | C25 | `notify` never reports a wake | `push` completion test | `main_woken` false, expected true |
+| C26 | JS core sets the wrong summary bit | core conformance | regions differ at a `finish` |
+| C27 | JS core doubles the inbox size | core conformance | sizes and offsets differ |
+| C28 | JS core claims a staged task while busy | core conformance | `next` results differ |
+| C29 | JS core files a value in the wrong bucket | core conformance | regions differ at a `hist` |
 
 ## 8.7 Open items
 
@@ -180,6 +184,8 @@ occasionally survives `terminate()` and spins forever, so `destroy()` never sett
 - A shared stop flag set before `terminate()` and checked before the handler never
   fired in a hung run, so the task had started before `terminate()` was called, and
   V8's termination request did not interrupt the running loop.
+- Not in either core: it recurs with the JS core (`core: 'js'`), with the same stack
+  signature (one hang in a local compat run, Node 22.23.2, passed on rerun).
 - Not yet known: why termination is lost. Pure-Node repros of the same shape
   (waitAsync or Atomics.wait wake, port callbacks, dynamic import, eval) did not hang
   in several thousand runs.

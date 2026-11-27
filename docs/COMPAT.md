@@ -26,6 +26,7 @@ any of them. If you find another one, it is a bug in this page or in vortex.
 |---|---|---|
 | `Piscina.version` | vortex's own version (from its `package.json`) | piscina's version |
 | `Piscina.compatibleWith` | new static, `'5.3.2'`; also a named ESM export | absent |
+| Option `core` | `'js'` by default: the pool runs on the JS core. `core: 'rust'` runs it on the Rust core compiled to wasm. Both implement one layout and protocol (design chapter 10) and both pass piscina's suite unmodified. Any other value: `TypeError: options.core must be 'js' or 'rust'`. | absent |
 | Option `spin` | `true` by default: an idle worker spins briefly, up to 50 µs and adaptively, decaying to zero while idle, before it sleeps. `spin: false` turns this off. It must be a boolean (`TypeError: options.spin must be a boolean`). | absent |
 
 ## Differences

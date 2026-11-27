@@ -3,6 +3,7 @@ import type { Worker, ResourceLimits as WorkerResourceLimits } from 'node:worker
 import type { TaskQueue } from '../queue/task_queue';
 import { isTaskQueue } from '../queue/task_queue';
 import type { PiscinaLoadBalancer } from '../pool/balancer';
+import type { CoreKind } from '../core/api';
 import { maybeFileURLToPath, withNullPrototype } from '../common';
 import { autoMaxQueue, piscinaDefaults, vortexDefaults } from './defaults';
 
@@ -35,6 +36,8 @@ export interface Options {
   workerHistogram?: boolean
   /** Vortex: bounded adaptive spin before an idle worker sleeps. */
   spin?: boolean
+  /** Vortex: which core runs the pool: the JS core or the Rust core compiled to wasm. */
+  core?: CoreKind
 }
 
 export interface FilledOptions extends Options {
@@ -53,6 +56,7 @@ export interface FilledOptions extends Options {
   stricterFIFO: boolean
   workerHistogram: boolean
   spin: boolean
+  core: CoreKind
 }
 
 type Check = [(o: Options) => boolean, () => Error];
@@ -75,7 +79,8 @@ const checks: Check[] = [
   [o => o.loadBalancer !== undefined && (typeof o.loadBalancer !== 'function' || o.loadBalancer.length < 1), () => new TypeError('options.loadBalancer must be a function with at least two args')],
   [o => o.workerHistogram !== undefined && typeof o.workerHistogram !== 'boolean', () => new TypeError('options.workerHistogram must be a boolean')],
   [o => o.stricterFIFO !== undefined && typeof o.stricterFIFO !== 'boolean', () => new TypeError('options.stricterFIFO must be a boolean')],
-  [o => o.spin !== undefined && typeof o.spin !== 'boolean', () => new TypeError('options.spin must be a boolean')]
+  [o => o.spin !== undefined && typeof o.spin !== 'boolean', () => new TypeError('options.spin must be a boolean')],
+  [o => o.core !== undefined && o.core !== 'js' && o.core !== 'rust', () => new TypeError("options.core must be 'js' or 'rust'")]
 ];
 
 /** Throws piscina's error for the first invalid option (same order as piscina). */
