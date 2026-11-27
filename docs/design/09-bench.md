@@ -154,3 +154,42 @@ Raw: `bench/results/final-t{4,8}.jsonl`. Load 2.6–4.5, no cell discarded.
   `obj`; transfers; abortable tasks (never staged); custom balancers or
   `concurrentTasksPerWorker > 1` (prefetch off); `atomics: 'async'`; long mixed
   workloads. The claim stops at these cells.
+
+## Two cores, step by step (owner decisions of 2026-11-27)
+
+One gated run, all builds and pools interleaved in every repetition: Apple M4 Pro, Node.js
+v22.23.3, five repetitions, load 4.8–10.3 (gate 15), no cell discarded or failed. Raw data:
+`bench/results/cores-t4.jsonl`, `cores-t8.jsonl`. Medians; latency is p50 / p99 µs.
+
+| build (commit) | change | echo t4 | echo t8 | obj t4 | obj t8 | spin50 t4 | spin50 t8 | latency t4 | latency t8 |
+|---|---|---|---|---|---|---|---|---|---|
+| c0:js (3a57cf9) | two cores, JS core | 387k | 255k | 277k | 200k | 76.2k | 142k | 6.7 / 29.5 | 6.7 / 29.5 |
+| c0:rust (3a57cf9) | two cores, Rust core | 395k | 262k | 282k | 204k | 76.3k | 144k | 6.7 / 29.9 | 13.9 / 29.9 |
+| ca:rust (2411acb) | 2a: idle path reads no clock | 402k | 290k | 291k | 209k | 76.3k | 143k | 9.4 / 29.9 | 6.7 / 29.0 |
+| cc:rust (b78c85f) | 2c: i32 hot path | 402k | 349k | 287k | 214k | 76.2k | 142k | 10.9 / 28.7 | 6.5 / 29.2 |
+| cb:rust (45ecfcd) | 2b: one release per drain | 435k | 304k | 307k | 233k | 76.1k | 142k | 12.1 / 28.3 | 6.5 / 28.5 |
+| cd:rust (9a39534) | spin calibration; main-wait fix | 432k | 238k | 308k | 193k | 76.2k | 141k | 13.6 / 28.3 | 13.8 / 29.0 |
+| ce:rust (e90e5f4) | main wakes on MSG_WAKE alone | **686k** | **559k** | **428k** | **355k** | 74.7k | 142k | 4.4 / **10.7** | 4.5 / **12.1** |
+| ce:js (e90e5f4) | the same, JS core | 622k | 274k | 405k | 227k | 74.9k | 143k | 4.4 / 12.1 | 4.5 / 13.2 |
+| piscina 5.3.2 | | 131k | 107k | 123k | 102k | 55.7k | 80.9k | 11.7 / 19.9 | 13.7 / 24.3 |
+
+What this shows:
+
+- The Rust core's call-cost steps (2a, 2c, 2b) moved echo at 4 threads from 395k to 435k
+  (+10 %) and obj from 282k to 307k (+9 %). At 8 threads the builds before ce varied by
+  up to 1.5× between repetitions (cb echo 266k–340k), so no step there is resolved.
+- p50 latency before ce was bimodal: each repetition measured either about 6.5 µs or about
+  14 µs, so the medians of c0–cd move with how many repetitions fell in each mode, not
+  with the change. ce removed the second mode (4.3–4.5 µs in all ten repetitions).
+- ce is the largest single step: dropping the main thread's `Atomics.waitAsync`, so that
+  the main thread wakes on the worker's port message alone, raised echo at 4 threads from
+  432k to 686k and cut p99 from 28 µs to 11 µs, on both cores.
+- spin50 lost 2 % at 4 threads in ce (76.2k → 74.7k; ideal 80k); not investigated.
+
+The gap between the cores, honestly: after these steps the Rust core is **not behind** the
+JS core on any cell. At 4 threads it is 10 % ahead on echo, 6 % on obj, level on spin50
+and p50, 1.4 µs better at p99. At 8 threads it is 2.0× the JS core on echo and 1.6× on
+obj, and the JS core varied widely there (echo 270k–381k); why the JS core falls behind
+at 8 threads has not been investigated. The calls that remain per task on the Rust core:
+`reserve`, `assign`, `next`, `finish_assigned` and, with `recordTiming`, two histogram
+records.

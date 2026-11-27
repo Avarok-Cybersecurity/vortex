@@ -1,75 +1,89 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 324" width="960" height="324" role="img" aria-label="Throughput, tasks per second (higher is better)" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 356" width="960" height="356" role="img" aria-label="Throughput, tasks per second (higher is better)" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
 <title>Throughput, tasks per second (higher is better)</title>
-<rect width="960" height="324" rx="12" fill="#fcfcfb"/>
+<rect width="960" height="356" rx="12" fill="#fcfcfb"/>
 <text x="24" y="36" font-size="18" font-weight="600" fill="#0b0b0b">Throughput, tasks per second (higher is better)</text>
 <text x="24" y="58" font-size="13" fill="#52514e">Fixed task counts, 1,024 in flight; echo returns its argument, obj an object, spin50 busy-waits 50 µs</text>
 <rect x="24" y="74" width="12" height="12" rx="3" fill="#2a78d6"/>
-<text x="42" y="85" font-size="13" fill="#0b0b0b">vortex (Rust/wasm core)</text>
-<rect x="224.20000000000002" y="74" width="12" height="12" rx="3" fill="#eb6834"/>
-<text x="242.20000000000002" y="85" font-size="13" fill="#0b0b0b">piscina 5.3.2</text>
-<rect x="350.40000000000003" y="74" width="12" height="12" rx="3" fill="#1baf7a"/>
-<text x="368.40000000000003" y="85" font-size="13" fill="#0b0b0b">tinypool 2.2.0</text>
-<rect x="484.00000000000006" y="74" width="12" height="12" rx="3" fill="#eda100"/>
-<text x="502.00000000000006" y="85" font-size="13" fill="#0b0b0b">workerpool 10.0.3</text>
+<text x="42" y="85" font-size="13" fill="#0b0b0b">vortex, JS core (default)</text>
+<rect x="239" y="74" width="12" height="12" rx="3" fill="#eb6834"/>
+<text x="257" y="85" font-size="13" fill="#0b0b0b">vortex, Rust/wasm core</text>
+<rect x="431.8" y="74" width="12" height="12" rx="3" fill="#1baf7a"/>
+<text x="449.8" y="85" font-size="13" fill="#0b0b0b">piscina 5.3.2</text>
+<rect x="558" y="74" width="12" height="12" rx="3" fill="#eda100"/>
+<text x="576" y="85" font-size="13" fill="#0b0b0b">tinypool 2.2.0</text>
+<rect x="691.6" y="74" width="12" height="12" rx="3" fill="#e87ba4"/>
+<text x="709.6" y="85" font-size="13" fill="#0b0b0b">workerpool 10.0.3</text>
 <text x="24" y="118" font-size="14" font-weight="600" fill="#0b0b0b">echo</text>
-<line x1="98" y1="126" x2="98" y2="268" stroke="#e4e3df" stroke-width="1"/>
-<text x="24" y="161" font-size="12" fill="#52514e">4 threads</text>
-<path d="M98,126h151.33333333333331a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-151.33333333333331z" fill="#2a78d6"><title>vortex (Rust/wasm core), 4 threads: 397k</title></path>
-<text x="259.3333333333333" y="137" font-size="11" fill="#0b0b0b">397k</text>
-<path d="M98,142h46.81960110212546a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-46.81960110212546z" fill="#eb6834"><title>piscina 5.3.2, 4 threads: 130k</title></path>
-<text x="154.81960110212546" y="153" font-size="11" fill="#0b0b0b">130k</text>
-<path d="M98,158h78.51839928464318a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-78.51839928464318z" fill="#1baf7a"><title>tinypool 2.2.0, 4 threads: 211k</title></path>
-<text x="186.51839928464318" y="169" font-size="11" fill="#0b0b0b">211k</text>
-<path d="M98,174h67.02826671319308a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-67.02826671319308z" fill="#eda100"><title>workerpool 10.0.3, 4 threads: 182k</title></path>
-<text x="175.0282667131931" y="185" font-size="11" fill="#0b0b0b">182k</text>
-<text x="24" y="241" font-size="12" fill="#52514e">8 threads</text>
-<path d="M98,206h97.11906317399271a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-97.11906317399271z" fill="#2a78d6"><title>vortex (Rust/wasm core), 8 threads: 259k</title></path>
-<text x="205.1190631739927" y="217" font-size="11" fill="#0b0b0b">259k</text>
-<path d="M98,222h37.4251103977094a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-37.4251103977094z" fill="#eb6834"><title>piscina 5.3.2, 8 threads: 106k</title></path>
-<text x="145.4251103977094" y="233" font-size="11" fill="#0b0b0b">106k</text>
-<path d="M98,238h67.03683335152398a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-67.03683335152398z" fill="#1baf7a"><title>tinypool 2.2.0, 8 threads: 182k</title></path>
-<text x="175.03683335152397" y="249" font-size="11" fill="#0b0b0b">182k</text>
-<path d="M98,254h60.422542915329245a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-60.422542915329245z" fill="#eda100"><title>workerpool 10.0.3, 8 threads: 165k</title></path>
-<text x="168.42254291532925" y="265" font-size="11" fill="#0b0b0b">165k</text>
+<line x1="98" y1="126" x2="98" y2="300" stroke="#e4e3df" stroke-width="1"/>
+<text x="24" y="169" font-size="12" fill="#52514e">4 threads</text>
+<path d="M98,126h136.7874995206823a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-136.7874995206823z" fill="#2a78d6"><title>vortex, JS core (default), 4 threads: 622k</title></path>
+<text x="244.7874995206823" y="137" font-size="11" fill="#0b0b0b">622k</text>
+<path d="M98,142h151.33333333333331a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-151.33333333333331z" fill="#eb6834"><title>vortex, Rust/wasm core, 4 threads: 686k</title></path>
+<text x="259.3333333333333" y="153" font-size="11" fill="#0b0b0b">686k</text>
+<path d="M98,158h25.698929772466943a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-25.698929772466943z" fill="#1baf7a"><title>piscina 5.3.2, 4 threads: 131k</title></path>
+<text x="133.69892977246695" y="169" font-size="11" fill="#0b0b0b">131k</text>
+<path d="M98,174h42.89997753693163a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-42.89997753693163z" fill="#eda100"><title>tinypool 2.2.0, 4 threads: 207k</title></path>
+<text x="150.89997753693163" y="185" font-size="11" fill="#0b0b0b">207k</text>
+<path d="M98,190h37.15064512152166a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-37.15064512152166z" fill="#e87ba4"><title>workerpool 10.0.3, 4 threads: 182k</title></path>
+<text x="145.15064512152168" y="201" font-size="11" fill="#0b0b0b">182k</text>
+<text x="24" y="265" font-size="12" fill="#52514e">8 threads</text>
+<path d="M98,222h58.056493069461546a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-58.056493069461546z" fill="#2a78d6"><title>vortex, JS core (default), 8 threads: 274k</title></path>
+<text x="166.05649306946154" y="233" font-size="11" fill="#0b0b0b">274k</text>
+<path d="M98,238h122.64709703051169a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-122.64709703051169z" fill="#eb6834"><title>vortex, Rust/wasm core, 8 threads: 559k</title></path>
+<text x="230.6470970305117" y="249" font-size="11" fill="#0b0b0b">559k</text>
+<path d="M98,254h20.15824036013774a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-20.15824036013774z" fill="#1baf7a"><title>piscina 5.3.2, 8 threads: 107k</title></path>
+<text x="128.15824036013774" y="265" font-size="11" fill="#0b0b0b">107k</text>
+<path d="M98,270h37.25907719819327a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-37.25907719819327z" fill="#eda100"><title>tinypool 2.2.0, 8 threads: 182k</title></path>
+<text x="145.25907719819327" y="281" font-size="11" fill="#0b0b0b">182k</text>
+<path d="M98,286h32.90836471519866a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-32.90836471519866z" fill="#e87ba4"><title>workerpool 10.0.3, 8 threads: 163k</title></path>
+<text x="140.90836471519867" y="297" font-size="11" fill="#0b0b0b">163k</text>
 <text x="337.3333333333333" y="118" font-size="14" font-weight="600" fill="#0b0b0b">obj</text>
-<line x1="411.3333333333333" y1="126" x2="411.3333333333333" y2="268" stroke="#e4e3df" stroke-width="1"/>
-<text x="337.3333333333333" y="161" font-size="12" fill="#52514e">4 threads</text>
-<path d="M411.3333333333333,126h151.33333333333331a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-151.33333333333331z" fill="#2a78d6"><title>vortex (Rust/wasm core), 4 threads: 289k</title></path>
-<text x="572.6666666666666" y="137" font-size="11" fill="#0b0b0b">289k</text>
-<path d="M411.3333333333333,142h61.501203797694515a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-61.501203797694515z" fill="#eb6834"><title>piscina 5.3.2, 4 threads: 122k</title></path>
-<text x="482.83453713102784" y="153" font-size="11" fill="#0b0b0b">122k</text>
-<path d="M411.3333333333333,158h108.19780740753097a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-108.19780740753097z" fill="#1baf7a"><title>tinypool 2.2.0, 4 threads: 209k</title></path>
-<text x="529.5311407408643" y="169" font-size="11" fill="#0b0b0b">209k</text>
-<path d="M411.3333333333333,174h90.66375900736566a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-90.66375900736566z" fill="#eda100"><title>workerpool 10.0.3, 4 threads: 176k</title></path>
-<text x="511.99709234069894" y="185" font-size="11" fill="#0b0b0b">176k</text>
-<text x="337.3333333333333" y="241" font-size="12" fill="#52514e">8 threads</text>
-<path d="M411.3333333333333,206h108.09498001308094a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-108.09498001308094z" fill="#2a78d6"><title>vortex (Rust/wasm core), 8 threads: 208k</title></path>
-<text x="529.4283133464143" y="217" font-size="11" fill="#0b0b0b">208k</text>
-<path d="M411.3333333333333,222h52.225767991920144a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-52.225767991920144z" fill="#eb6834"><title>piscina 5.3.2, 8 threads: 105k</title></path>
-<text x="473.55910132525344" y="233" font-size="11" fill="#0b0b0b">105k</text>
-<path d="M411.3333333333333,238h92.34094451111066a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-92.34094451111066z" fill="#1baf7a"><title>tinypool 2.2.0, 8 threads: 179k</title></path>
-<text x="513.674277844444" y="249" font-size="11" fill="#0b0b0b">179k</text>
-<path d="M411.3333333333333,254h80.29937844483497a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-80.29937844483497z" fill="#eda100"><title>workerpool 10.0.3, 8 threads: 157k</title></path>
-<text x="501.6327117781683" y="265" font-size="11" fill="#0b0b0b">157k</text>
+<line x1="411.3333333333333" y1="126" x2="411.3333333333333" y2="300" stroke="#e4e3df" stroke-width="1"/>
+<text x="337.3333333333333" y="169" font-size="12" fill="#52514e">4 threads</text>
+<path d="M411.3333333333333,126h142.90529429706277a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-142.90529429706277z" fill="#2a78d6"><title>vortex, JS core (default), 4 threads: 405k</title></path>
+<text x="564.2386276303961" y="137" font-size="11" fill="#0b0b0b">405k</text>
+<path d="M411.3333333333333,142h151.33333333333331a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-151.33333333333331z" fill="#eb6834"><title>vortex, Rust/wasm core, 4 threads: 428k</title></path>
+<text x="572.6666666666666" y="153" font-size="11" fill="#0b0b0b">428k</text>
+<path d="M411.3333333333333,158h40.71217812558723a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-40.71217812558723z" fill="#1baf7a"><title>piscina 5.3.2, 4 threads: 123k</title></path>
+<text x="462.04551145892054" y="169" font-size="11" fill="#0b0b0b">123k</text>
+<path d="M411.3333333333333,174h69.45728082793343a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-69.45728082793343z" fill="#eda100"><title>tinypool 2.2.0, 4 threads: 202k</title></path>
+<text x="490.7906141612667" y="185" font-size="11" fill="#0b0b0b">202k</text>
+<path d="M411.3333333333333,190h59.94735571937953a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-59.94735571937953z" fill="#e87ba4"><title>workerpool 10.0.3, 4 threads: 176k</title></path>
+<text x="481.28068905271283" y="201" font-size="11" fill="#0b0b0b">176k</text>
+<text x="337.3333333333333" y="265" font-size="12" fill="#52514e">8 threads</text>
+<path d="M411.3333333333333,222h78.48067093056991a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-78.48067093056991z" fill="#2a78d6"><title>vortex, JS core (default), 8 threads: 227k</title></path>
+<text x="499.81400426390326" y="233" font-size="11" fill="#0b0b0b">227k</text>
+<path d="M411.3333333333333,238h124.65755754638192a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-124.65755754638192z" fill="#eb6834"><title>vortex, Rust/wasm core, 8 threads: 355k</title></path>
+<text x="545.9908908797153" y="249" font-size="11" fill="#0b0b0b">355k</text>
+<path d="M411.3333333333333,254h32.85930720258366a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-32.85930720258366z" fill="#1baf7a"><title>piscina 5.3.2, 8 threads: 102k</title></path>
+<text x="454.19264053591695" y="265" font-size="11" fill="#0b0b0b">102k</text>
+<path d="M411.3333333333333,270h61.56726826354162a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-61.56726826354162z" fill="#eda100"><title>tinypool 2.2.0, 8 threads: 181k</title></path>
+<text x="482.90060159687494" y="281" font-size="11" fill="#0b0b0b">181k</text>
+<path d="M411.3333333333333,286h52.25208347608365a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-52.25208347608365z" fill="#e87ba4"><title>workerpool 10.0.3, 8 threads: 155k</title></path>
+<text x="473.585416809417" y="297" font-size="11" fill="#0b0b0b">155k</text>
 <text x="650.6666666666666" y="118" font-size="14" font-weight="600" fill="#0b0b0b">spin50</text>
-<line x1="724.6666666666666" y1="126" x2="724.6666666666666" y2="268" stroke="#e4e3df" stroke-width="1"/>
-<text x="650.6666666666666" y="161" font-size="12" fill="#52514e">4 threads</text>
-<path d="M724.6666666666666,126h78.35811845803961a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-78.35811845803961z" fill="#2a78d6"><title>vortex (Rust/wasm core), 4 threads: 76.4k</title></path>
-<text x="813.0247851247062" y="137" font-size="11" fill="#0b0b0b">76.4k</text>
-<path d="M724.6666666666666,142h55.977833597086885a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-55.977833597086885z" fill="#eb6834"><title>piscina 5.3.2, 4 threads: 55.6k</title></path>
-<text x="790.6445002637536" y="153" font-size="11" fill="#0b0b0b">55.6k</text>
-<path d="M724.6666666666666,158h57.00026946743013a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-57.00026946743013z" fill="#1baf7a"><title>tinypool 2.2.0, 4 threads: 56.6k</title></path>
-<text x="791.6669361340968" y="169" font-size="11" fill="#0b0b0b">56.6k</text>
-<path d="M724.6666666666666,174h56.032673692340154a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-56.032673692340154z" fill="#eda100"><title>workerpool 10.0.3, 4 threads: 55.7k</title></path>
-<text x="790.6993403590068" y="185" font-size="11" fill="#0b0b0b">55.7k</text>
-<text x="650.6666666666666" y="241" font-size="12" fill="#52514e">8 threads</text>
-<path d="M724.6666666666666,206h151.33333333333331a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-151.33333333333331z" fill="#2a78d6"><title>vortex (Rust/wasm core), 8 threads: 144k</title></path>
-<text x="886" y="217" font-size="11" fill="#0b0b0b">144k</text>
-<path d="M724.6666666666666,222h85.65353158511402a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-85.65353158511402z" fill="#eb6834"><title>piscina 5.3.2, 8 threads: 83.2k</title></path>
-<text x="820.3201982517807" y="233" font-size="11" fill="#0b0b0b">83.2k</text>
-<path d="M724.6666666666666,238h102.41561652204744a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-102.41561652204744z" fill="#1baf7a"><title>tinypool 2.2.0, 8 threads: 98.7k</title></path>
-<text x="837.0822831887141" y="249" font-size="11" fill="#0b0b0b">98.7k</text>
-<path d="M724.6666666666666,254h93.10400526953282a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-93.10400526953282z" fill="#eda100"><title>workerpool 10.0.3, 8 threads: 90.1k</title></path>
-<text x="827.7706719361995" y="265" font-size="11" fill="#0b0b0b">90.1k</text>
-<text x="24" y="304" font-size="12" fill="#52514e">Apple M4 Pro (12 cores), Node v22.23.3. Median of the valid repetitions per cell. Regenerate: scripts/bench-charts.mjs</text>
+<line x1="724.6666666666666" y1="126" x2="724.6666666666666" y2="300" stroke="#e4e3df" stroke-width="1"/>
+<text x="650.6666666666666" y="169" font-size="12" fill="#52514e">4 threads</text>
+<path d="M724.6666666666666,126h77.36681963884435a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-77.36681963884435z" fill="#2a78d6"><title>vortex, JS core (default), 4 threads: 74.9k</title></path>
+<text x="812.033486305511" y="137" font-size="11" fill="#0b0b0b">74.9k</text>
+<path d="M724.6666666666666,142h77.19010629055458a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-77.19010629055458z" fill="#eb6834"><title>vortex, Rust/wasm core, 4 threads: 74.7k</title></path>
+<text x="811.8567729572212" y="153" font-size="11" fill="#0b0b0b">74.7k</text>
+<path d="M724.6666666666666,158h56.506626187623574a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-56.506626187623574z" fill="#1baf7a"><title>piscina 5.3.2, 4 threads: 55.7k</title></path>
+<text x="791.1732928542903" y="169" font-size="11" fill="#0b0b0b">55.7k</text>
+<path d="M724.6666666666666,174h56.96209837733623a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-56.96209837733623z" fill="#eda100"><title>tinypool 2.2.0, 4 threads: 56.1k</title></path>
+<text x="791.6287650440029" y="185" font-size="11" fill="#0b0b0b">56.1k</text>
+<path d="M724.6666666666666,190h56.63771502810437a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-56.63771502810437z" fill="#e87ba4"><title>workerpool 10.0.3, 4 threads: 55.8k</title></path>
+<text x="791.304381694771" y="201" font-size="11" fill="#0b0b0b">55.8k</text>
+<text x="650.6666666666666" y="265" font-size="12" fill="#52514e">8 threads</text>
+<path d="M724.6666666666666,222h151.33333333333331a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-151.33333333333331z" fill="#2a78d6"><title>vortex, JS core (default), 8 threads: 143k</title></path>
+<text x="886" y="233" font-size="11" fill="#0b0b0b">143k</text>
+<path d="M724.6666666666666,238h150.80859420488622a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-150.80859420488622z" fill="#eb6834"><title>vortex, Rust/wasm core, 8 threads: 142k</title></path>
+<text x="885.4752608715528" y="249" font-size="11" fill="#0b0b0b">142k</text>
+<path d="M724.6666666666666,254h83.87474479644679a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-83.87474479644679z" fill="#1baf7a"><title>piscina 5.3.2, 8 threads: 80.9k</title></path>
+<text x="818.5414114631134" y="265" font-size="11" fill="#0b0b0b">80.9k</text>
+<path d="M724.6666666666666,270h102.04666367977093a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-102.04666367977093z" fill="#eda100"><title>tinypool 2.2.0, 8 threads: 97.6k</title></path>
+<text x="836.7133303464376" y="281" font-size="11" fill="#0b0b0b">97.6k</text>
+<path d="M724.6666666666666,286h93.43489021658928a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-93.43489021658928z" fill="#e87ba4"><title>workerpool 10.0.3, 8 threads: 89.7k</title></path>
+<text x="828.1015568832559" y="297" font-size="11" fill="#0b0b0b">89.7k</text>
+<text x="24" y="336" font-size="12" fill="#52514e">Apple M4 Pro (12 cores), Node v22.23.3. Median of the valid repetitions per cell. Regenerate: scripts/bench-charts.mjs</text>
 </svg>

@@ -46,11 +46,11 @@ whose semantics it cannot change (default balancer, default queue).
 5. The worker pops the ticket, decodes, calls the handler, and writes the result into the
    slot or onto the port. Then `vortex_finish_assigned` marks it done and notifies the
    main thread, but only if the main thread is waiting; in that case the worker also
-   posts a one-word wake on its port (`MSG_WAKE`), which arrives sooner than the
-   resolution of the main thread's `waitAsync` (8.8).
-6. The main thread's single `Atomics.waitAsync` resolves. It drains every completed ticket
-   (`pool/transport.ts`), reads each result, releases the slot, and settles the promise
-   in its async scope. Then it re-arms.
+   posts a one-word wake on its port (`MSG_WAKE`).
+6. The `MSG_WAKE` arrives (the main thread no longer also waits on `DONE_SEQ`, 8.9). It
+   drains every completed ticket (`pool/transport.ts`), reads each result, releases
+   every drained slot in one call, then settles the promises in their async scopes.
+   Then it marks itself waiting again.
 
 ## 8.3 Workers
 
@@ -151,6 +151,8 @@ a task that cannot be staged leaves no count). JS tests: 58.
   on 20.20.2, 22.23.3 and 25.1.0.
 - Phase 2d: lane 2 (`v8.serialize`) behind measurement.
 - Open defect: a terminated worker can keep running a `while (true)` task (see 8.8).
+- Why the JS core falls behind the Rust core at 8 threads (chapter 9, two cores).
+- The remaining per-task crossings of the Rust core (8.9 item 2).
 
 ## 8.8 Phase 3 fixes (measured in chapter 9)
 
@@ -191,3 +193,41 @@ occasionally survives `terminate()` and spins forever, so `destroy()` never sett
 - Not yet known: why termination is lost. Pure-Node repros of the same shape
   (waitAsync or Atomics.wait wake, port callbacks, dynamic import, eval) did not hang
   in several thousand runs.
+
+## 8.9 Two cores (owner decisions of 2026-11-27, measured in chapter 9)
+
+The shim talks to the region only through `CoreApi`; `core: 'js'` (default) or
+`core: 'rust'` picks the implementation (chapter 10 is the spec both follow). Making the
+Rust core cheap to call:
+
+1. No imports on the hot path. The idle spin counts iterations of its work check;
+   `spinsPerUs` is calibrated per worker by timing `vortex_spin_probe` for 2 ms and
+   keeping the fastest rate (a single probe ran before V8 tiered the wasm up and read
+   980 iterations/µs against 2,400 after). The sleep's first wait is bounded by the
+   cap. The wasm module's only import is now its memory.
+2. Fewer crossings. `vortex_release_drained(n)` releases a whole drain in one call.
+   Still one call per task each: `reserve`, `assign`/`stage`, `next`,
+   `finish_assigned`, and, with `recordTiming` (piscina's default), two histogram
+   records on the main thread.
+3. i32 signatures on the hot path (spec 10, section 10). `--trace-turbo-inlining` shows
+   V8 inlining the JS-to-wasm wrapper for every hot export ("Considering wasm function
+   ... for inlining"); the bodies themselves are not inlined (248 bytes and up against
+   a 30-byte limit). f64 exports were considered too, so the change did not move any
+   call off the generic wrapper.
+
+Two defects found while measuring:
+
+- Main-thread lost wake-up (both cores, every earlier build). A worker advanced
+  `DONE_SEQ` with its done bits and swapped `MAIN_WAITING` afterwards; a completion the
+  main thread had already drained could advance `DONE_SEQ` before the next arm read it
+  and swap after, so the arm's wake was spent and the next completion woke no one.
+  Seen as obj cells hanging on c0 with the JS core (2 of 40 cold cells under 8 busy
+  loops; in-process, stalls at runs 11, 18 and 102). A state dump showed every slot
+  Done, `MAIN_WAITING` 0 and the one `waitAsync` still registered; a manual notify
+  finished the run. Fix: `DONE_SEQ` advances only after the swap
+  (`loom_main_wait.rs` deadlocks before, passes after; c0 with the fix backported: no
+  stall in 400 runs).
+- A `MSG_WAKE` read off a port while a drain took port results was discarded. The main
+  thread now wakes on `MSG_WAKE` alone (it arrived first anyway), and a drain that saw
+  one wakes again when it ends.
+

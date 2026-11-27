@@ -36,9 +36,10 @@ worker accounting live in one `SharedArrayBuffer`. Workers take tasks from their
 in shared memory, and small arguments and results (`undefined`, `null`, booleans, numbers,
 strings up to 240 UTF-8 bytes) never touch a `MessagePort`.
 
-**Status.** Pre-release, version 0.1.0, not yet published to npm. Today the core is written
-in Rust (`no_std`, no allocator, no locks) and compiled to WebAssembly with shared memory;
-every benchmark number on this page comes from that core.
+**Status.** Pre-release, version 0.1.0, not yet published to npm. The shared-memory core
+comes in two implementations of one specification: plain JavaScript (the default) and Rust
+(`no_std`, no allocator, no locks) compiled to WebAssembly, chosen with `core: 'rust'`.
+piscina's suite passes on both, and every benchmark below is reported for both.
 
 ## Quick start
 
@@ -86,9 +87,11 @@ Change the import. Nothing else.
   same error messages; worker files written for piscina run as they are.
 - **`spin`** (vortex only, default `true`): an idle worker spins briefly, adaptively and at
   most 50 µs, before it sleeps. `spin: false` turns that off.
-- **`core: 'js' | 'rust'`** (coming, not in this build): selects the core implementation.
-  The plain-JS core will be the default and the Rust/wasm core opt-in, because the
-  measurements below found Rust/wasm contributing nothing measurable over plain JS.
+- **`core`** (vortex only, default `'js'`): `'rust'` runs the pool on the Rust/wasm core
+  instead. Both implement the same memory layout and protocol
+  ([docs/design/10-core-spec.md](docs/design/10-core-spec.md)); a differential test holds
+  them to byte-identical results. On the measured cells the Rust core was as fast or
+  faster, by up to 2× at 8 threads (below).
 - **Known differences** are listed, every one, in [docs/COMPAT.md](docs/COMPAT.md). The
   two most likely to matter: `maxThreads` is capped at 2047, and at most 4096 tasks are in
   flight at once (the default balancer never reaches that limit unless
@@ -97,7 +100,7 @@ Change the import. Nothing else.
 ## Benchmarks
 
 Measured on one machine: **Apple M4 Pro (12 cores, 8P + 4E), 48 GB, macOS, Node.js
-v22.23.3**, current Rust/wasm core. Fixed iterations (echo 200,000 tasks, obj 100,000,
+v22.23.3**, both vortex cores (build `ce`, commit e90e5f4). Fixed iterations (echo 200,000 tasks, obj 100,000,
 spin50 40,000, 1,024 in flight; latency 20,000 sequential round trips). Every cell runs in
 a fresh process, with a warmup and five repetitions, all implementations interleaved within
 each repetition. A load gate (1-minute load under 15, no CI job on the machine) was checked
@@ -106,42 +109,41 @@ threads`, library defaults otherwise.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/bench-throughput-dark.svg">
-  <img src="assets/bench-throughput.svg" alt="Throughput in tasks per second, median of five. echo at 4 threads: vortex 397k, piscina 130k, tinypool 211k, workerpool 182k. At 8 threads: 259k, 106k, 182k, 165k. obj at 4 threads: 289k, 122k, 209k, 176k; at 8 threads: 208k, 105k, 179k, 157k. spin50 at 4 threads: 76.4k, 55.6k, 56.6k, 55.7k; at 8 threads: 144k, 83.2k, 98.7k, 90.1k." width="100%">
+  <img src="assets/bench-throughput.svg" alt="Throughput in tasks per second, median of five, in the order vortex JS core, vortex Rust core, piscina, tinypool, workerpool. echo at 4 threads: 622k, 686k, 131k, 207k, 182k; at 8 threads: 274k, 559k, 107k, 182k, 163k. obj at 4 threads: 405k, 428k, 123k, 202k, 176k; at 8 threads: 227k, 355k, 102k, 181k, 155k. spin50 at 4 threads: 74.9k, 74.7k, 55.7k, 56.1k, 55.8k; at 8 threads: 143k, 142k, 80.9k, 97.6k, 89.7k." width="100%">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/bench-latency-dark.svg">
-  <img src="assets/bench-latency.svg" alt="Sequential round-trip latency in microseconds, p50 / p99. 4 threads: vortex 6.5 / 30.0, piscina 11.8 / 19.6, tinypool 10.4 / 16.8, workerpool 9.6 / 17.1. 8 threads: vortex 6.9 / 29.0, piscina 13.7 / 24.2, tinypool 10.5 / 17.1, workerpool 9.5 / 17.8." width="100%">
+  <img src="assets/bench-latency.svg" alt="Sequential round-trip latency in microseconds, p50 / p99, in the order vortex JS core, vortex Rust core, piscina, tinypool, workerpool. 4 threads: 4.4 / 12.1, 4.4 / 10.7, 11.7 / 19.9, 10.3 / 17.2, 9.5 / 17.4. 8 threads: 4.5 / 13.2, 4.5 / 12.1, 13.7 / 24.3, 10.6 / 17.6, 9.5 / 18.0." width="100%">
 </picture>
 
-Median of five repetitions. Bold marks the best of the four pools in that row.
+Median of five repetitions. Bold marks the best in that row.
 
-| workload | threads | vortex (Rust/wasm core) | piscina 5.3.2 | tinypool 2.2.0 | workerpool 10.0.3 |
-|---|---|---|---|---|---|
-| echo, tasks/s | 4 | **397k** | 130k | 211k | 182k |
-| echo, tasks/s | 8 | **259k** | 106k | 182k | 165k |
-| obj, tasks/s | 4 | **289k** | 122k | 209k | 176k |
-| obj, tasks/s | 8 | **208k** | 105k | 179k | 157k |
-| spin50, tasks/s (ideal 80k) | 4 | **76.4k** | 55.6k | 56.6k | 55.7k |
-| spin50, tasks/s (ideal 160k) | 8 | **144k** | 83.2k | 98.7k | 90.1k |
-| latency p50, µs | 4 | **6.5** | 11.8 | 10.4 | 9.6 |
-| latency p50, µs | 8 | **6.9** | 13.7 | 10.5 | 9.5 |
-| latency p99, µs | 4 | 30.0 | 19.6 | **16.8** | 17.1 |
-| latency p99, µs | 8 | 29.0 | 24.2 | **17.1** | 17.8 |
+| workload | threads | vortex, JS core (default) | vortex, Rust/wasm core | piscina 5.3.2 | tinypool 2.2.0 | workerpool 10.0.3 |
+|---|---|---|---|---|---|---|
+| echo, tasks/s | 4 | 622k | **686k** | 131k | 207k | 182k |
+| echo, tasks/s | 8 | 274k | **559k** | 107k | 182k | 163k |
+| obj, tasks/s | 4 | 405k | **428k** | 123k | 202k | 176k |
+| obj, tasks/s | 8 | 227k | **355k** | 102k | 181k | 155k |
+| spin50, tasks/s (ideal 80k) | 4 | **74.9k** | 74.7k | 55.7k | 56.1k | 55.8k |
+| spin50, tasks/s (ideal 160k) | 8 | **143k** | 142k | 80.9k | 97.6k | 89.7k |
+| latency p50, µs | 4 | **4.4** | **4.4** | 11.7 | 10.3 | 9.5 |
+| latency p50, µs | 8 | **4.5** | **4.5** | 13.7 | 10.6 | 9.5 |
+| latency p99, µs | 4 | 12.1 | **10.7** | 19.9 | 17.2 | 17.4 |
+| latency p99, µs | 8 | 13.2 | **12.1** | 24.3 | 17.6 | 18.0 |
 
 `echo` returns its argument, `obj` returns a small object (it travels through the port),
-`spin50` busy-waits 50 µs. On these workloads vortex had the highest throughput of the four
-pools in every cell, 1.4–3.1× piscina and 1.2–1.9× tinypool, and the lowest median latency.
-**Its p99 latency is the worst of the four**, and its median latency is not stable: one of
-five repetitions per thread count measured 13.9 / 13.2 µs, close to piscina.
+`spin50` busy-waits 50 µs. On these workloads both vortex cores had higher throughput than
+the other three pools in every cell (1.3–5.2× piscina, 1.25–3.3× tinypool) and the lowest
+p50 and p99 latency. **The JS core is the slower of the two at 8 threads** (echo 274k
+against 559k, obj 227k against 355k) and its 8-thread throughput varies between runs
+(echo 270k–381k over five repetitions); the cause has not been investigated yet.
 
-The raw data is [`bench/results/final-t4.jsonl`](bench/results/final-t4.jsonl) and
-[`final-t8.jsonl`](bench/results/final-t8.jsonl), one line per cell with the CPU, Node
-version and load before and after. The method, the ablation engines, the fix series that got
-here (vortex measured 122k echo tasks/s at 4 threads before it) and the full analysis are in
-[docs/design/09-bench.md](docs/design/09-bench.md). The charts and the table above are drawn
-from the jsonl by one script, configured in [`bench/charts.json`](bench/charts.json); CI
-fails if the committed charts differ from what it draws:
+Raw data, one line per cell with CPU, Node version and load: [`bench/results/cores-t4.jsonl`](bench/results/cores-t4.jsonl)
+and [`cores-t8.jsonl`](bench/results/cores-t8.jsonl) (the run also measured every
+intermediate build). Method, fix series and step-by-step analysis:
+[docs/design/09-bench.md](docs/design/09-bench.md). One script draws the charts and the
+table from the jsonl ([`bench/charts.json`](bench/charts.json)); CI fails if they differ:
 
 ```sh
 node scripts/bench-charts.mjs bench/charts.json assets
@@ -163,18 +165,16 @@ node scripts/bench-charts.mjs bench/charts.json assets
   measured: Linux or x86, Node.js 20 or 24, payloads over 240 bytes beyond `obj`, transfer
   lists, abortable tasks, custom balancers, `concurrentTasksPerWorker > 1`,
   `atomics: 'async'`, many pools in one process, long mixed workloads.
-- **The numbers are for the current Rust/wasm core.** In the same run, a minimal engine
-  using the same algorithms in plain JS matched or beat the same engine on the Rust/wasm
-  core in every cell. The speed comes from the design (per-worker inboxes, prefetch,
-  batched completion), not from Rust. The plain-JS core has not been measured inside vortex
-  yet; its numbers will be published when it lands.
-- **Tail latency is worse.** p99 is 29–30 µs against 17–24 µs for the other three.
-- **Open defect: a terminated worker can survive `terminate()`.** Under the `tsx` loader
-  (`--import=tsx`, as piscina's test suite runs), a worker running a `while (true)` task
-  occasionally keeps running after `terminate()`, so `destroy()` never settles. In cold
-  runs of one piscina test it hung 2 of 60 and 3 of 150 times before the Phase 3 fixes and
-  5 of 150 and 2 of 80 after; 0 of 100 without the loader; 0 of 150 for piscina.
-  `spin: false` and `atomics: 'async'` do not avoid it. The cause is not yet known. Details:
+- **Most of the latest gain is one shim change, not the core.** Step by step: the Rust
+  core's call-cost work took echo at 4 threads from 395k to 432k; waking the main thread
+  by port message alone (no `Atomics.waitAsync`) took it to 686k and p99 from 28 to 11 µs.
+- **Builds before commit 9a39534 can hang**: a lost wake-up in the main thread's completion
+  wait (both cores; 2 of 40 cold `obj` cells). Fixed; modelled in `loom_main_wait.rs`.
+- **Open defect: a terminated worker can survive `terminate()`.** With source maps enabled
+  (`--enable-source-maps`, or the `tsx` loader piscina's test suite runs under) and a task
+  that runs `eval`, a worker running a `while (true)` task occasionally keeps running after
+  `terminate()`, so `destroy()` never settles: 3 of 100 cold runs of one piscina test; 0 of
+  100 without flags or without `eval`; 0 for piscina. Cause unknown:
   [docs/design/08-node-shim.md §8.8](docs/design/08-node-shim.md).
 
 ## Compatibility
@@ -193,7 +193,8 @@ node scripts/compat.mjs piscina 4                   # piscina, same harness
 
 ## How it works
 
-- **`crates/vortex-core`**: the pool core. `no_std`, no allocator, no locks, no I/O. A
+- **`js/src/core`**: the core interface (`CoreApi`) and the JS core, the default.
+- **`crates/vortex-core`**: the Rust core. `no_std`, no allocator, no locks, no I/O. A
   worker can die at any instruction and the core recovers its tasks. Checked with loom
   models, property tests and native stress tests in `crates/vortex-core-tests`.
 - **`crates/vortex-wasm`**: the core compiled for `wasm32-unknown-unknown` with shared
@@ -210,8 +211,11 @@ piscina's own suite passes unmodified; the differences we know of are in
 [docs/COMPAT.md](docs/COMPAT.md).
 
 **Is it faster than piscina?** On the measured cells (Apple M4 Pro, Node.js 22.23.3, 4 and 8
-threads), throughput was 1.4–3.1× piscina's and median latency about half; p99 latency was
-worse. Nothing else has been measured.
+threads), throughput was 1.3–5.2× piscina's, and p50 and p99 latency were the lowest of
+the pools measured. Nothing else has been measured.
+
+**Which core should I use?** Both pass the same suite. `core: 'rust'` was as fast or
+faster on every measured cell, up to 2× at 8 threads.
 
 **Does it need Rust at runtime?** No. The core ships as a `.wasm` file inside `dist/`. Rust
 is needed only to build from source.

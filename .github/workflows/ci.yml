@@ -60,7 +60,7 @@ jobs:
       - name: loom models
         env:
           RUSTFLAGS: --cfg loom
-        run: cargo test -p vortex-core-tests --test loom_models --test loom_push --release
+        run: cargo test -p vortex-core-tests --test loom_models --test loom_push --test loom_main_wait --release
 
   node:
     name: node ${{ matrix.node }} (build, tests, piscina suite)
@@ -87,8 +87,10 @@ jobs:
         run: >-
           node crates/vortex-wasm/tests-node/smoke.mjs
           target/wasm/wasm32-unknown-unknown/release/vortex_wasm.wasm 100000 4
-      - name: piscina 5.3.2's suite, unmodified, against vortex
+      - name: piscina 5.3.2's suite, unmodified, against vortex (JS core, the default)
         run: npm run compat:vortex -- 4
+      - name: piscina 5.3.2's suite, unmodified, against vortex (Rust core)
+        run: npm run compat:vortex-rust -- 4
 
   charts:
     name: charts match bench/results

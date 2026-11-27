@@ -36,11 +36,30 @@ Nothing has been published yet. Everything below will make up the first release,
   semantics need; a hybrid completion wake posts a port message when the main thread is
   waiting. Echo throughput at 4 threads went from 122k to 397k tasks/s on the bench machine
   (`docs/design/09-bench.md`).
+- **Two cores behind one interface** (`js/src/core`, `docs/design/10-core-spec.md`): a plain
+  JS core, the default, and the Rust/wasm core, chosen with the option `core: 'js' | 'rust'`.
+  One layout and protocol spec; a differential test holds both to byte-identical regions;
+  piscina's suite passes on both.
+- **Cheaper Rust-core calls**: no imports on the idle path (the spin counts calibrated
+  iterations; the wasm module imports only its memory), one release call per drain, and
+  i32-only hot-path signatures.
+- **The main thread wakes on the completion port message alone**, not also through
+  `Atomics.waitAsync`. Echo at 4 threads: 686k tasks/s (Rust core) and 622k (JS core);
+  p99 latency 10.7 and 12.1 µs.
 - Repository files: README with charts drawn by `scripts/bench-charts.mjs`, changelog,
   citation metadata, contributing guide, code of conduct, security policy, `llms.txt`, CI,
   Dependabot, and issue and pull request templates.
 
+### Fixed
+
+- A lost wake-up in the main thread's completion wait (both cores): a completion's
+  notify could be spent on an arm that had already drained it, leaving the next
+  completion stranded. Modelled in `loom_main_wait.rs`.
+- A `MSG_WAKE` read off a port while a drain took port results was discarded.
+- The benchmark harness no longer stops at a hung cell; it records it.
+
 ### Known issues
 
-- Under the `tsx` loader, a worker running a `while (true)` task can occasionally survive
+- With source maps enabled (`--enable-source-maps` or the `tsx` loader) and a task that
+  uses `eval`, a worker running a `while (true)` task can occasionally survive
   `terminate()`, so `destroy()` never settles (`docs/design/08-node-shim.md` §8.8).

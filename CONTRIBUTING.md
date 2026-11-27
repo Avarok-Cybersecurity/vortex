@@ -17,11 +17,12 @@ npm run build                 # scripts/build-wasm.sh, then tsc and scripts/fini
 npm run typecheck
 npm run test:js               # js/test/*.test.mjs
 node scripts/compat.mjs vortex 4   # piscina 5.3.2's suite against vortex
+node scripts/compat.mjs vortex-rust 4   # the same, on the Rust core
 
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test -p vortex-core-tests --release
-RUSTFLAGS="--cfg loom" cargo test -p vortex-core-tests --test loom_models --test loom_push --release
+RUSTFLAGS="--cfg loom" cargo test -p vortex-core-tests --test loom_models --test loom_push --test loom_main_wait --release
 node crates/vortex-wasm/tests-node/smoke.mjs \
   target/wasm/wasm32-unknown-unknown/release/vortex_wasm.wasm 100000 4
 ```

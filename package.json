@@ -1,7 +1,7 @@
 {
   "name": "@avarok/vortex",
   "version": "0.1.0",
-  "description": "Drop-in replacement for piscina 5.3.2: a Node.js worker thread pool with a lock-free shared-memory core in Rust/WebAssembly",
+  "description": "Drop-in replacement for piscina 5.3.2: a Node.js worker thread pool with a lock-free shared-memory core, in plain JS (default) or Rust/WebAssembly",
   "keywords": [
     "piscina",
     "worker-threads",
@@ -55,6 +55,7 @@
     "build": "npm run build:wasm && npm run build:js",
     "typecheck": "tsc -p js/tsconfig.json --noEmit",
     "compat:vortex": "node scripts/compat.mjs vortex",
+    "compat:vortex-rust": "node scripts/compat.mjs vortex-rust",
     "compat:piscina": "node scripts/compat.mjs piscina",
     "test:js": "node --test --test-concurrency=4 'js/test/*.test.mjs'"
   },
