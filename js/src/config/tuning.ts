@@ -13,9 +13,13 @@ export const STACK_BYTES = 32768;
 /** Upper bound of a worker's adaptive spin before it sleeps, when spinning is on. */
 export const SPIN_CAP_US = 50;
 
-/** Iterations of the idle spin's check timed once per worker to convert the spin budget
- * (µs) into iterations, so the spin reads no clock (after one untimed warm-up run). */
+/** Iterations of the idle spin's check per timed probe; the spin budget (µs) becomes
+ * iterations, so the spin reads no clock. */
 export const SPIN_PROBE_ITERATIONS = 20000;
+
+/** How long a worker probes when it calibrates its spin (see worker/runtime.ts); the
+ * wasm core tiered up after about 0.7 ms of probing (Node 22, Apple silicon). */
+export const SPIN_CALIBRATION_MS = 2;
 
 /** Worker records per unit of maxThreads. A terminated worker keeps its record (wasm
  * stack, inbox, futex word) until its 'exit' event, so replacements need spare ones. */

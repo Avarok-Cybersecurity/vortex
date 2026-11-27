@@ -82,7 +82,7 @@ export function attachWorker (backend, handle, w) {
   const { base } = handle;
   const pull = backend === 'wasm-pull';
   const now = () => (nowMs() - handle.epochMs) * 1000;
-  // As the shim does: time the spin's check once, so the spin counts iterations.
+  // Time the spin's check once (one probe, unlike the shim's 2 ms window), so the spin counts iterations.
   v.vortex_spin_probe(base, w, SPIN_PROBE_ITERATIONS);
   const t0 = performance.now();
   v.vortex_spin_probe(base, w, SPIN_PROBE_ITERATIONS);

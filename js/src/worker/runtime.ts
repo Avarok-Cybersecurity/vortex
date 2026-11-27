@@ -6,7 +6,7 @@ import type { Transferable } from 'node:worker_threads';
 import type { StartupMessage } from '../protocol';
 import { MSG_RESULT, MSG_WAKE, type ResultMessage, type ToWorker } from '../protocol';
 import { Errors } from '../errors';
-import { SPIN_PROBE_ITERATIONS } from '../config/tuning';
+import { SPIN_CALIBRATION_MS, SPIN_PROBE_ITERATIONS } from '../config/tuning';
 import { isMovable } from '../common';
 import { kTransferable, kValue } from '../symbols';
 import { Arena, LANE_ARENA } from '../wasm/codec';
@@ -75,13 +75,19 @@ export class WorkerRuntime {
     }
   }
 
-  /** Times the idle spin's check: spin budgets are then counted in iterations. */
+  /** Times the idle spin's check, so spin budgets can be counted in iterations. Probes
+   * for `SPIN_CALIBRATION_MS` and keeps the fastest rate: the engine optimizes the core
+   * during that window (the wasm core runs 2-3x faster once tiered up). */
   #calibrateSpin (): number {
-    this.#v.vortex_spin_probe(this.#base, this.#record, SPIN_PROBE_ITERATIONS);
-    const start = performance.now();
-    this.#v.vortex_spin_probe(this.#base, this.#record, SPIN_PROBE_ITERATIONS);
-    const us = Math.max((performance.now() - start) * 1000, 1);
-    return Math.max(1, Math.round(SPIN_PROBE_ITERATIONS / us));
+    const end = performance.now() + SPIN_CALIBRATION_MS;
+    let best = 0;
+    for (let now = performance.now(); now < end;) {
+      this.#v.vortex_spin_probe(this.#base, this.#record, SPIN_PROBE_ITERATIONS);
+      const after = performance.now();
+      best = Math.max(best, SPIN_PROBE_ITERATIONS / Math.max((after - now) * 1000, 1));
+      now = after;
+    }
+    return Math.max(1, Math.round(best));
   }
 
   /** Arms one `Atomics.waitAsync` on this worker's futex word; false if work is present. */
