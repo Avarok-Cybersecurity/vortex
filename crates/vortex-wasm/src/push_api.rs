@@ -1,6 +1,6 @@
 //! Push-mode exports (the main thread chooses each task's worker).
 
-use crate::region::{JsClock, core_at};
+use crate::region::core_at;
 use crate::worker_api::{EMPTY, INELIGIBLE};
 use vortex_core::dispatch::Pop;
 use vortex_core::futex::WasmFutex;
@@ -51,8 +51,15 @@ pub extern "C" fn vortex_finish_assigned(base: u32, worker: u32, ticket: u32, ru
 
 /// Worker with nothing in flight, `atomics: 'sync'`: blocks until work may be present.
 #[unsafe(no_mangle)]
-pub extern "C" fn vortex_idle_wait_assigned(base: u32, worker: u32) {
-    core_at(base).idle_wait_assigned(worker, &WasmFutex, &JsClock);
+pub extern "C" fn vortex_idle_wait_assigned(base: u32, worker: u32, spins_per_us: u32) {
+    core_at(base).idle_wait_assigned(worker, &WasmFutex, spins_per_us);
+}
+
+/// Worker, once: runs the idle spin's check `iterations` times (the caller times it to
+/// calibrate `spins_per_us`); returns how many found work.
+#[unsafe(no_mangle)]
+pub extern "C" fn vortex_spin_probe(base: u32, worker: u32, iterations: u32) -> u32 {
+    core_at(base).spin_probe(worker, iterations)
 }
 
 /// Worker that must not block: value for `Atomics.waitAsync` on `vortex_park_word`,

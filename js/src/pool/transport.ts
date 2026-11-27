@@ -53,8 +53,8 @@ export class Transport {
 
   /** What a worker needs to attach to the region. */
   get handle (): RegionHandle {
-    const { core, memory, base, epochMs, module, stackTops } = this.region;
-    return { core, memory, base, epochMs, module, stackTops };
+    const { core, memory, base, module, stackTops } = this.region;
+    return { core, memory, base, module, stackTops };
   }
 
   /** A free worker record, or null while every record belongs to a live or exiting worker. */

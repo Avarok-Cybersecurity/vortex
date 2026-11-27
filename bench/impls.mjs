@@ -11,16 +11,20 @@ export const IMPLS = ['vortex', 'piscina', 'tinypool', 'workerpool', 'mini-wasm-
 /** The ablation pools carry only lane-1 values (numbers, short strings). */
 export const LANE1_ONLY = { has: (impl) => impl.startsWith('mini-') };
 
-/** `vortex@<label>`: a build snapshot in steps/<label>/dist, for paired A/B runs. */
+/** `vortex[@<label>][:<core>]`: a build snapshot in steps/<label>/dist (for paired A/B
+ * runs) and the core it runs on (`js` or `rust`; absent: the build's default). */
 function vortexBuild (impl) {
-  const at = impl.indexOf('@');
-  return at === -1 ? '../dist/main.js' : `../steps/${impl.slice(at + 1)}/dist/main.js`;
+  const [name, core] = impl.split(':');
+  const at = name.indexOf('@');
+  const path = at === -1 ? '../dist/main.js' : `../steps/${name.slice(at + 1)}/dist/main.js`;
+  return { path, extra: core === undefined ? {} : { core } };
 }
 
 export async function create (impl, fn, threads) {
   if (impl.startsWith('vortex') || impl === 'piscina') {
-    const Pool = impl === 'piscina' ? require('piscina') : require(vortexBuild(impl));
-    const pool = new Pool({ filename: file(fn), minThreads: threads, maxThreads: threads });
+    const build = impl === 'piscina' ? { path: 'piscina', extra: {} } : vortexBuild(impl);
+    const Pool = require(build.path);
+    const pool = new Pool({ filename: file(fn), minThreads: threads, maxThreads: threads, ...build.extra });
     return { ready: Promise.resolve(), run: (a) => pool.run(a), close: () => pool.destroy() };
   }
   if (impl === 'tinypool') {

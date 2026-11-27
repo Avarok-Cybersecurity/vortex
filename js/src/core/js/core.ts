@@ -7,12 +7,9 @@ import { DONE_SEQ } from '../layout';
 import * as hist from './hist';
 import {
   allocate, armMain, clearParked, drainDone, inboxHasWork, inboxPeek, inboxPop, inboxPush,
-  inboxReset, markDone, notifyMain, park, prepare, releaseSlot, ringEmpty, wake, wakeOne
+  inboxReset, markDone, notifyMain, park, parkTimed, prepare, releaseSlot, ringEmpty, wake, wakeOne
 } from './parts';
 import { CANCELLED, DONE, RUNNING, STAGED, Views, genOf, invariant, stateOf, word, workerOf } from './views';
-
-/** Spin iterations between clock reads (pool_idle.rs CLOCK_STRIDE). */
-const CLOCK_STRIDE = 64;
 
 export class JsCore implements CoreApi {
   constructor (readonly v: Views) {}
@@ -120,28 +117,32 @@ export class JsCore implements CoreApi {
     return notifyMain(v) ? 2 : 1;
   }
 
-  /** pool_idle.rs idle_wait_until over the worker's inbox. */
-  vortex_idle_wait_assigned (_base: number, worker: number): void {
+  /** pool_idle.rs idle_wait_until over the worker's inbox: a spin counted in
+   * iterations, then a sleep whose first wait is bounded by the cap. */
+  vortex_idle_wait_assigned (_base: number, worker: number, spinsPerUs: number): void {
     const v = this.v;
     const hasWork = (): boolean => inboxHasWork(v, worker);
     const cap = v.plan.config.spinCapUs;
     const budget = v.plan.spinBudget + worker;
     const current = Atomics.load(v.w32, budget);
-    if (current > 0) {
-      const start = v.nowUs();
-      for (let spins = 1; ; spins++) {
-        if (hasWork()) {
-          Atomics.store(v.w32, budget, Math.min(current * 2, cap));
-          return;
-        }
-        if (spins % CLOCK_STRIDE === 0 && v.nowUs() - start >= current) break;
+    const spins = current * spinsPerUs;
+    for (let i = 0; i < spins; i++) {
+      if (hasWork()) {
+        Atomics.store(v.w32, budget, Math.min(current * 2, cap));
+        return;
       }
     }
-    const before = v.nowUs();
-    park(v, worker, hasWork);
-    const slept = Math.max(Math.trunc(v.nowUs() - before), 0);
-    const next = slept < cap ? Math.min(Math.max(slept * 2, 1), cap) : Math.floor(current / 2);
-    Atomics.store(v.w32, budget, next);
+    if (cap === 0) {
+      park(v, worker, hasWork);
+      return;
+    }
+    Atomics.store(v.w32, budget, parkTimed(v, worker, cap, hasWork) ? current >>> 1 : cap);
+  }
+
+  vortex_spin_probe (_base: number, worker: number, iterations: number): number {
+    let found = 0;
+    for (let i = 0; i < iterations; i++) found += inboxHasWork(this.v, worker) ? 1 : 0;
+    return found;
   }
 
   vortex_prepare_wait (_base: number, worker: number): number {

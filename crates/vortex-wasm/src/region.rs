@@ -1,7 +1,6 @@
 //! Where the region lives in linear memory, and rebuilding `Core` views from its base.
 
 use core::mem::size_of;
-use vortex_core::clock::Clock;
 use vortex_core::layout::{Config, Layout};
 use vortex_core::pool::Core;
 use vortex_core::sync::{AtomicU32, AtomicU64};
@@ -127,19 +126,4 @@ pub fn stack_top(base: u32, worker: u32) -> u32 {
     let m = meta(base);
     assert!(worker < m.workers, "worker index out of range");
     base + m.stacks_off + (worker + 1) * m.stack_bytes
-}
-
-#[link(wasm_import_module = "vortex")]
-unsafe extern "C" {
-    /// Imported from the JS shim: µs since the pool epoch (shared by all threads).
-    fn vortex_now_us() -> f64;
-}
-
-pub struct JsClock;
-
-impl Clock for JsClock {
-    fn now_us(&self) -> u64 {
-        // SAFETY: a plain import with no preconditions.
-        unsafe { vortex_now_us() as u64 }
-    }
 }

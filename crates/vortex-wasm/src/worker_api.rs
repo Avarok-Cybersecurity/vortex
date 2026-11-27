@@ -1,6 +1,6 @@
 //! Exports called by worker threads.
 
-use crate::region::{JsClock, core_at};
+use crate::region::core_at;
 use vortex_core::dispatch::Pop;
 use vortex_core::futex::WasmFutex;
 use vortex_core::slot::Ticket;
@@ -25,6 +25,6 @@ pub extern "C" fn vortex_finish(base: u32, worker: u32, ticket: u32, run_us: f64
 
 /// Blocks this worker (spin, then `memory.atomic.wait32`) until work may be available.
 #[unsafe(no_mangle)]
-pub extern "C" fn vortex_idle_wait(base: u32, worker: u32) {
-    core_at(base).idle_wait(worker, &WasmFutex, &JsClock);
+pub extern "C" fn vortex_idle_wait(base: u32, worker: u32, spins_per_us: u32) {
+    core_at(base).idle_wait(worker, &WasmFutex, spins_per_us);
 }

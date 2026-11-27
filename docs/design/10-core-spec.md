@@ -144,11 +144,13 @@ Main waiter:
 - A completing worker that swaps MAIN_WAITING from 1 to 0 notifies DONE_SEQ. It reports
   2 from `finish_assigned`, against 1 for a plain delivery and 0 for a write-off.
 
-The idle spin (sync atomics):
-- spin while the budget lasts, reading the clock every 64 iterations;
-- then park;
-- afterwards the budget becomes `clamp(2 * slept, 1, cap)` when the sleep was shorter
-  than the cap, otherwise half the old budget.
+The idle spin (sync atomics) reads no clock:
+- it spins `budget * spinsPerUs` iterations of the work check, where `spinsPerUs` is
+  calibrated once per worker by timing `spin_probe`; work found doubles the budget (up
+  to the cap);
+- otherwise it parks, with the first wait bounded by the cap: woken within the cap,
+  the budget becomes the cap (a spin would have caught it); timed out, it halves and
+  the wait continues without a bound.
 
 The JS core uses only atomics as strong as or stronger than the Rust core's: JS
 `Atomics` are sequentially consistent.
@@ -170,8 +172,7 @@ Readings:
 ## 10. What differs between the cores
 
 Only the cost of an operation differs. The Rust core:
-- pays a JS-to-wasm crossing per call;
-- reads the clock through an import (`vortex_now_us`) during the idle spin;
+- pays a JS-to-wasm crossing per call (it imports nothing but its memory);
 - traps on a broken invariant.
 
 The JS core throws an `Error` instead. Chapter 9 measures the cost per core.

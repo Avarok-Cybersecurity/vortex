@@ -6,6 +6,8 @@ use crate::sync::AtomicU32;
 /// every caller re-checks its condition. `wake` wakes up to `count` waiters on `word`.
 pub trait Futex {
     fn wait(&self, word: &AtomicU32, expected: u32);
+    /// As `wait`, but gives up after `timeout_us`; true if it timed out.
+    fn wait_timeout(&self, word: &AtomicU32, expected: u32, timeout_us: u32) -> bool;
     fn wake(&self, word: &AtomicU32, count: u32);
 }
 
@@ -20,6 +22,17 @@ impl Futex for WasmFutex {
         // SAFETY: `word` is a live, aligned 32-bit atomic in this module's shared memory.
         unsafe {
             core::arch::wasm32::memory_atomic_wait32(word.as_ptr().cast(), expected as i32, -1);
+        }
+    }
+
+    fn wait_timeout(&self, word: &AtomicU32, expected: u32, timeout_us: u32) -> bool {
+        // SAFETY: as above. Result 2 = timed out.
+        unsafe {
+            core::arch::wasm32::memory_atomic_wait32(
+                word.as_ptr().cast(),
+                expected as i32,
+                timeout_us as i64 * 1000,
+            ) == 2
         }
     }
 

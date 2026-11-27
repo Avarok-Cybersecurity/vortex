@@ -34,6 +34,30 @@ impl<'a> Parking<'a> {
         self.clear(w);
     }
 
+    /// `park` that first waits at most `timeout_us`, then without limit; true if that
+    /// first wait timed out (the wake came later than `timeout_us`, or never yet).
+    pub fn park_timed(
+        &self,
+        worker: u32,
+        futex: &impl Futex,
+        timeout_us: u32,
+        has_work: impl Fn() -> bool,
+    ) -> bool {
+        let w = worker as usize;
+        let ticket = self.words[w].load(Ordering::SeqCst);
+        self.set(w);
+        fence(Ordering::SeqCst);
+        let mut timed_out = false;
+        if !has_work() {
+            timed_out = futex.wait_timeout(&self.words[w], ticket, timeout_us);
+            if timed_out && !has_work() {
+                futex.wait(&self.words[w], ticket);
+            }
+        }
+        self.clear(w);
+        timed_out
+    }
+
     /// Producer, after publishing work. Wakes one parked worker; false if none was parked.
     pub fn wake_one(&self, futex: &impl Futex) -> bool {
         fence(Ordering::SeqCst);

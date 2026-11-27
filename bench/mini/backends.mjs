@@ -7,9 +7,9 @@ import { JsCore, jsCoreWords } from './js-core.mjs';
 
 const require = createRequire(import.meta.url);
 const { createRustRegion: createRegion, instantiate } = require('../../dist/wasm/module.js');
-const { nowMs } = require('../../dist/core/clock.js');
+const nowMs = () => performance.timeOrigin + performance.now();
 const { Arena } = require('../../dist/wasm/codec.js');
-const { SLOT_BYTES, STACK_BYTES, SPIN_CAP_US } = require('../../dist/config/tuning.js');
+const { SLOT_BYTES, STACK_BYTES, SPIN_CAP_US, SPIN_PROBE_ITERATIONS } = require('../../dist/config/tuning.js');
 
 const EMPTY = 0xFFFFFFFF;
 const u = (x) => x >>> 0;
@@ -37,7 +37,8 @@ export function createMain (backend, { slots, workers }) {
     };
   }
   const region = createRegion({ slots, workers, workerHistograms: false, spinCapUs: SPIN_CAP_US, slotBytes: SLOT_BYTES, stackBytes: STACK_BYTES });
-  const { api: v, base, memory, module, epochMs } = region;
+  const { api: v, base, memory, module } = region;
+  const epochMs = nowMs();
   const out = () => u(v.vortex_out(base)) >>> 2;
   const i32 = new Int32Array(memory.buffer);
   const pull = backend === 'wasm-pull';
@@ -76,15 +77,20 @@ export function attachWorker (backend, handle, w) {
       empty: -1
     };
   }
-  const v = instantiate(handle.module, handle.memory, handle.epochMs);
+  const v = instantiate(handle.module, handle.memory);
   v.__stack_pointer.value = handle.stackTops[w];
   const { base } = handle;
   const pull = backend === 'wasm-pull';
   const now = () => (nowMs() - handle.epochMs) * 1000;
+  // As the shim does: time the spin's check once, so the spin counts iterations.
+  v.vortex_spin_probe(base, w, SPIN_PROBE_ITERATIONS);
+  const t0 = performance.now();
+  v.vortex_spin_probe(base, w, SPIN_PROBE_ITERATIONS);
+  const spins = Math.max(1, Math.round(SPIN_PROBE_ITERATIONS / Math.max((performance.now() - t0) * 1000, 1)));
   return {
     next: pull ? () => u(v.vortex_take(base, w, 0, now())) : () => u(v.vortex_next(base, w, 0)),
     finish: pull ? (t, us) => v.vortex_finish(base, w, t, us) : (t, us) => v.vortex_finish_assigned(base, w, t, us),
-    idle: pull ? () => v.vortex_idle_wait(base, w) : () => v.vortex_idle_wait_assigned(base, w),
+    idle: pull ? () => v.vortex_idle_wait(base, w, spins) : () => v.vortex_idle_wait_assigned(base, w, spins),
     arena: new Arena(handle.memory, handle.arena, SLOT_BYTES),
     empty: EMPTY
   };

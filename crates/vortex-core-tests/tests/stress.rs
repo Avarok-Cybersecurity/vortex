@@ -20,6 +20,10 @@ impl Clock for WallClock {
     }
 }
 
+/// Spin iterations per microsecond for the idle spin: a fixed test value (the shim
+/// calibrates its own); the test asserts delivery, not timing.
+const SPINS_PER_US: u32 = 20;
+
 fn run(config: Config, tasks: usize) {
     let region = Arc::new(Region::new(config));
     region.core().init();
@@ -44,7 +48,7 @@ fn run(config: Config, tasks: usize) {
                             core.finish(w, t, 1, &*futex);
                         }
                         Pop::Empty | Pop::Ineligible if stop.load(Ordering::SeqCst) => return,
-                        Pop::Empty | Pop::Ineligible => core.idle_wait(w, &*futex, &*clock),
+                        Pop::Empty | Pop::Ineligible => core.idle_wait(w, &*futex, SPINS_PER_US),
                     }
                 }
             })

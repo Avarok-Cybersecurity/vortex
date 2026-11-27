@@ -66,6 +66,27 @@ impl Futex for BlockingFutex {
         }
     }
 
+    /// Natively a real timed wait. Loom has no time, so there it waits like `wait` and
+    /// never reports a timeout: the models run with `spin_cap_us: 0`, which never asks
+    /// for a timed wait.
+    fn wait_timeout(&self, word: &AtomicU32, expected: u32, timeout_us: u32) -> bool {
+        let guard = self.lock.lock().unwrap();
+        if word.load(Ordering::SeqCst) != expected {
+            return false;
+        }
+        #[cfg(not(loom))]
+        {
+            let timeout = std::time::Duration::from_micros(timeout_us as u64);
+            self.cv.wait_timeout(guard, timeout).unwrap().1.timed_out()
+        }
+        #[cfg(loom)]
+        {
+            let _ = timeout_us;
+            let _woken = self.cv.wait(guard).unwrap();
+            false
+        }
+    }
+
     fn wake(&self, _word: &AtomicU32, _count: u32) {
         let _guard = self.lock.lock().unwrap();
         self.cv.notify_all();

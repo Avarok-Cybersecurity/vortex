@@ -6,6 +6,7 @@ import type { Transferable } from 'node:worker_threads';
 import type { StartupMessage } from '../protocol';
 import { MSG_RESULT, MSG_WAKE, type ResultMessage, type ToWorker } from '../protocol';
 import { Errors } from '../errors';
+import { SPIN_PROBE_ITERATIONS } from '../config/tuning';
 import { isMovable } from '../common';
 import { kTransferable, kValue } from '../symbols';
 import { Arena, LANE_ARENA } from '../wasm/codec';
@@ -33,6 +34,8 @@ export class WorkerRuntime {
   #inFlight = 0;
   #pumping = false;
   #armed = false;
+  /** Idle-spin iterations per µs on this thread, calibrated once (blocking mode). */
+  readonly #spinsPerUs: number;
 
   /** `blocking`: idle waits block the thread (`atomics: 'sync'`). */
   constructor (msg: StartupMessage, readonly blocking: boolean) {
@@ -44,6 +47,7 @@ export class WorkerRuntime {
     this.#port = new WorkerPort(msg.port);
     this.#i32 = new Int32Array(memory.buffer);
     this.#parkIndex = u32(this.#v.vortex_park_word(base, msg.record)) >>> 2;
+    this.#spinsPerUs = blocking ? this.#calibrateSpin() : 0;
     msg.port.on('message', (m: ToWorker) => { if (this.#port.absorb(m)) this.pump(); });
   }
 
@@ -61,7 +65,7 @@ export class WorkerRuntime {
         }
         if (this.#inFlight > 0) return;
         if (this.blocking) {
-          this.#v.vortex_idle_wait_assigned(this.#base, this.#record);
+          this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spinsPerUs);
           continue;
         }
         if (this.#armWait()) return;
@@ -69,6 +73,15 @@ export class WorkerRuntime {
     } finally {
       this.#pumping = false;
     }
+  }
+
+  /** Times the idle spin's check: spin budgets are then counted in iterations. */
+  #calibrateSpin (): number {
+    this.#v.vortex_spin_probe(this.#base, this.#record, SPIN_PROBE_ITERATIONS);
+    const start = performance.now();
+    this.#v.vortex_spin_probe(this.#base, this.#record, SPIN_PROBE_ITERATIONS);
+    const us = Math.max((performance.now() - start) * 1000, 1);
+    return Math.max(1, Math.round(SPIN_PROBE_ITERATIONS / us));
   }
 
   /** Arms one `Atomics.waitAsync` on this worker's futex word; false if work is present. */

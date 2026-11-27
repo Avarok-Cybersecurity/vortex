@@ -152,6 +152,21 @@ export function park (v: Views, worker: number, hasWork: () => boolean): void {
   clearParked(v, worker);
 }
 
+/** `park` that first waits at most `timeoutUs`, then without limit; true if that first
+ * wait timed out. */
+export function parkTimed (v: Views, worker: number, timeoutUs: number, hasWork: () => boolean): boolean {
+  const index = v.plan.parkWords + worker;
+  const ticket = Atomics.load(v.w32, index);
+  setParked(v, worker);
+  let timedOut = false;
+  if (!hasWork()) {
+    timedOut = Atomics.wait(v.i32, index, ticket | 0, timeoutUs / 1000) === 'timed-out';
+    if (timedOut && !hasWork()) Atomics.wait(v.i32, index, ticket | 0);
+  }
+  clearParked(v, worker);
+  return timedOut;
+}
+
 /** Non-blocking `park`: the value to wait on, or -1 (bit withdrawn) if work is present. */
 export function prepare (v: Views, worker: number, hasWork: () => boolean): number {
   const ticket = Atomics.load(v.w32, v.plan.parkWords + worker);

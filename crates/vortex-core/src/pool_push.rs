@@ -2,7 +2,6 @@
 //! hands it the slot directly and wakes only that worker. Completion, recovery and
 //! histograms are shared with pull mode (`pool.rs`).
 
-use crate::clock::Clock;
 use crate::dispatch::Pop;
 use crate::futex::Futex;
 use crate::pool::{Completion, Core};
@@ -73,8 +72,10 @@ impl<'a> Core<'a> {
     }
 
     /// Worker with nothing in flight: spin, then block until its inbox may hold work.
-    pub fn idle_wait_assigned(&self, worker: u32, futex: &impl Futex, clock: &impl Clock) {
-        self.idle_wait_until(worker, futex, clock, || self.inboxes.has_work(worker));
+    pub fn idle_wait_assigned(&self, worker: u32, futex: &impl Futex, spins_per_us: u32) {
+        self.idle_wait_until(worker, futex, spins_per_us, || {
+            self.inboxes.has_work(worker)
+        });
     }
 
     /// Worker that must not block (see `Parking::prepare`).

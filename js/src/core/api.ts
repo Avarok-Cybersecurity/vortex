@@ -20,7 +20,8 @@ export interface MainOps {
 export interface WorkerOps {
   vortex_next (base: number, worker: number, busy: number): number
   vortex_finish_assigned (base: number, worker: number, ticket: number, runUs: number): number
-  vortex_idle_wait_assigned (base: number, worker: number): void
+  vortex_idle_wait_assigned (base: number, worker: number, spinsPerUs: number): void
+  vortex_spin_probe (base: number, worker: number, iterations: number): number
   vortex_prepare_wait (base: number, worker: number): number
   vortex_withdraw (base: number, worker: number): void
   vortex_park_word (base: number, worker: number): number

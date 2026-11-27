@@ -29,7 +29,7 @@ export class Views {
   readonly w64: BigUint64Array;
   readonly out: Uint32Array;
 
-  constructor (readonly memory: WebAssembly.Memory, readonly base: number, readonly nowUs: () => number) {
+  constructor (readonly memory: WebAssembly.Memory, readonly base: number) {
     const buffer = memory.buffer;
     this.plan = planFromMeta(new Uint32Array(buffer, base, META_WORDS));
     const p = this.plan;

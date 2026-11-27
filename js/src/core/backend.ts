@@ -10,7 +10,6 @@ export interface RegionHandle {
   core: CoreKind
   memory: WebAssembly.Memory
   base: number
-  epochMs: number
   /** The compiled Rust core; null for the JS core. */
   module: WebAssembly.Module | null
   /** Per-record wasm shadow-stack tops (Rust core); empty for the JS core. */
@@ -25,18 +24,18 @@ export const coreLimits = { maxWorkers: MAX_WORKERS, maxSlots: MAX_SLOTS } as co
 export function createRegion (core: CoreKind, config: Config): Region {
   if (core === 'js') {
     const r = createJsRegion(config);
-    return { core, memory: r.memory, base: r.base, epochMs: r.epochMs, module: null, stackTops: [], api: r.api };
+    return { core, memory: r.memory, base: r.base, module: null, stackTops: [], api: r.api };
   }
   const r = createRustRegion(config);
   const stackTops = Array.from({ length: config.workers }, (_, w) => u32(r.api.vortex_stack_top(r.base, w)));
-  return { core, memory: r.memory, base: r.base, epochMs: r.epochMs, module: r.module, stackTops, api: r.api };
+  return { core, memory: r.memory, base: r.base, module: r.module, stackTops, api: r.api };
 }
 
 /** Worker side: the core over a region created on the main thread, for one record. */
 export function attachRegion (handle: RegionHandle, record: number): CoreApi {
-  if (handle.core === 'js') return attachJsRegion(handle.memory, handle.base, handle.epochMs);
+  if (handle.core === 'js') return attachJsRegion(handle.memory, handle.base);
   if (handle.module === null) throw new Error('vortex: a Rust-core region arrived without its module');
-  const api = instantiate(handle.module, handle.memory, handle.epochMs);
+  const api = instantiate(handle.module, handle.memory);
   api.__stack_pointer.value = handle.stackTops[record]!;
   return api;
 }
