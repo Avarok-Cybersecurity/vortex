@@ -178,9 +178,13 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
     return summarize(this.transport.v, this.transport.base, histWorker(this.record));
   }
 
+  #interface: PiscinaWorker | null = null;
+
+  /** The balancer's view of this worker: live getters, built once per worker. */
   get interface (): PiscinaWorker {
+    if (this.#interface !== null) return this.#interface;
     const worker = this;
-    return {
+    this.#interface = {
       get id () { return worker.worker.threadId; },
       get currentUsage () { return worker.currentUsage(); },
       get isRunningAbortableTask () { return worker.isRunningAbortableTask(); },
@@ -189,5 +193,6 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
       get destroyed () { return worker.destroyed; },
       [kWorkerData]: worker
     };
+    return this.#interface;
   }
 }
