@@ -9,7 +9,7 @@ const file = (fn) => fileURLToPath(new URL(`./workers/${fn}.cjs`, import.meta.ur
 
 export const IMPLS = ['vortex', 'piscina', 'tinypool', 'workerpool', 'mini-wasm-push', 'mini-wasm-pull', 'mini-js-push'];
 /** The ablation pools carry only lane-1 values (numbers, short strings). */
-export const LANE1_ONLY = new Set(['mini-wasm-push', 'mini-wasm-pull', 'mini-js-push']);
+export const LANE1_ONLY = { has: (impl) => impl.startsWith('mini-') };
 
 /** `vortex@<label>`: a build snapshot in steps/<label>/dist, for paired A/B runs. */
 function vortexBuild (impl) {
@@ -33,7 +33,9 @@ export async function create (impl, fn, threads) {
     const pool = workerpool.pool(file('wp'), { minWorkers: threads, maxWorkers: threads, workerType: 'thread' });
     return { ready: Promise.resolve(), run: (a) => pool.exec(fn, [a]), close: () => pool.terminate(true) };
   }
-  const backend = impl.slice('mini-'.length);
-  const pool = new MiniPool({ backend, threads, fn });
+  // mini-<backend>[+pw][+pm]: wake an idle worker by port message (pw), deliver
+  // completions to the main thread by port message (pm).
+  const [backend, ...flags] = impl.slice('mini-'.length).split('+');
+  const pool = new MiniPool({ backend, threads, fn, portWakeWorker: flags.includes('pw'), portWakeMain: flags.includes('pm') });
   return { ready: pool.ready, run: (a) => pool.run(a), close: () => pool.close() };
 }

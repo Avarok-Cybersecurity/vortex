@@ -7,7 +7,9 @@ import { createMain } from './backends.mjs';
 const PULL_SLOTS = 256;
 
 export class MiniPool {
-  constructor ({ backend, threads, fn }) {
+  constructor ({ backend, threads, fn, portWakeWorker, portWakeMain }) {
+    this.portWakeWorker = portWakeWorker;
+    this.portWakeMain = portWakeMain;
     this.pull = backend === 'wasm-pull';
     const slots = this.pull ? PULL_SLOTS : threads * 2;
     const m = createMain(backend, { slots, workers: threads });
@@ -17,9 +19,12 @@ export class MiniPool {
     this.busy = new Array(threads).fill(0);
     this.armed = false;
     this.workers = Array.from({ length: threads }, (_, index) =>
-      new Worker(new URL('./worker.mjs', import.meta.url), { workerData: { backend, handle: m.handle, index, fn } }));
+      new Worker(new URL('./worker.mjs', import.meta.url), { workerData: { backend, handle: m.handle, index, fn, portWakeWorker, portWakeMain } }));
     this.ready = Promise.all(this.workers.map((w) => new Promise((resolve, reject) => {
-      w.once('message', resolve);
+      w.once('message', () => {
+        if (portWakeMain) w.on('message', () => this.#drain());
+        resolve();
+      });
       w.once('error', reject);
     })));
   }
@@ -43,11 +48,13 @@ export class MiniPool {
       this.owners.set(t, job);
       if (!this.pull) this.busy[w] = 1;
       this.core.submit(t, w);
+      if (this.portWakeWorker) this.workers[w].postMessage(0);
     }
     this.#arm();
   }
 
   #arm () {
+    if (this.portWakeMain) return;
     if (this.armed || this.owners.size === 0) return;
     this.armed = true;
     const expected = this.core.arm();
