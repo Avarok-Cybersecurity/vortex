@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  line-guard:
+    name: line guard (250 per file)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that no tracked source or doc file exceeds 250 lines
+        shell: bash
+        run: |
+          set -euo pipefail
+          limit=250
+          offenders=0
+          checked=0
+          # Exempt: lockfiles, piscina's vendored suite (pinned, unmodified), raw results.
+          while IFS= read -r file; do
+            checked=$((checked + 1))
+            lines=$(wc -l < "$file" | tr -d '[:space:]')
+            if [ "$lines" -gt "$limit" ]; then
+              echo "::error file=${file}::${file} has ${lines} lines (limit ${limit})"
+              offenders=$((offenders + 1))
+            fi
+          done < <(git ls-files -- . ':!Cargo.lock' ':!package-lock.json' \
+            ':!compat/piscina-5.3.2' ':!bench/results' ':!*.png')
+          echo "checked ${checked} tracked file(s) against a ${limit}-line limit"
+          if [ "$offenders" -gt 0 ]; then
+            echo "${offenders} file(s) over the limit; split them along a real seam."
+            exit 1
+          fi
+
+  rust:
+    name: rust (fmt, clippy, core tests, loom)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the toolchain pinned in rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Core tests (property, lifecycle, push, stage, stress)
+        run: cargo test -p vortex-core-tests --release
+      - name: loom models
+        env:
+          RUSTFLAGS: --cfg loom
+        run: cargo test -p vortex-core-tests --test loom_models --test loom_push --release
+
+  node:
+    name: node ${{ matrix.node }} (build, tests, piscina suite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["20", "22"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the toolchain pinned in rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm run test:js
+      - name: wasm core in real worker_threads
+        run: >-
+          node crates/vortex-wasm/tests-node/smoke.mjs
+          target/wasm/wasm32-unknown-unknown/release/vortex_wasm.wasm 100000 4
+      - name: piscina 5.3.2's suite, unmodified, against vortex
+        run: npm run compat:vortex -- 4
+
+  charts:
+    name: charts match bench/results
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Regenerate the README charts and require no difference
+        run: |
+          node scripts/bench-charts.mjs bench/charts.json assets
+          git diff --exit-code -- assets/

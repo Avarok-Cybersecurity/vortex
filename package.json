@@ -1,7 +1,33 @@
 {
   "name": "@avarok/vortex",
   "version": "0.1.0",
-  "description": "A drop-in replacement for piscina with a lock-free Rust/WebAssembly core",
+  "description": "Drop-in replacement for piscina 5.3.2: a Node.js worker thread pool with a lock-free shared-memory core in Rust/WebAssembly",
+  "keywords": [
+    "piscina",
+    "worker-threads",
+    "thread-pool",
+    "worker-pool",
+    "workers",
+    "nodejs",
+    "multithreading",
+    "parallelism",
+    "shared-memory",
+    "sharedarraybuffer",
+    "atomics",
+    "lock-free",
+    "webassembly",
+    "wasm",
+    "rust"
+  ],
+  "homepage": "https://github.com/Avarok-Cybersecurity/vortex#readme",
+  "bugs": {
+    "url": "https://github.com/Avarok-Cybersecurity/vortex/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Avarok-Cybersecurity/vortex.git"
+  },
+  "author": "Avarok Cybersecurity",
   "private": true,
   "license": "MIT OR Apache-2.0",
   "main": "./dist/main.js",

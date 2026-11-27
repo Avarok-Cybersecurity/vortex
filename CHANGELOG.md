@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+Nothing has been published yet. Everything below will make up the first release, 0.1.0.
+
+### Added
+
+- **Core** (`crates/vortex-core`): a lock-free, `no_std`, allocator-free pool core in shared
+  memory: slot arena, claim and completion protocols, per-worker inboxes (push mode), split
+  park for asynchronous waiters, log-linear histograms, and recovery of a worker that dies
+  at any instruction. Time and waiting enter through traits, never through I/O.
+- **wasm build** (`crates/vortex-wasm`, `scripts/build-wasm.sh`): the core for
+  `wasm32-unknown-unknown` with shared memory and a flat FFI, without wasm-bindgen.
+- **Proofs and tests** (`crates/vortex-core-tests`): loom models of the park, main-wait and
+  push handshakes, property tests of the histograms, and native stress tests;
+  `crates/vortex-wasm/tests-node/smoke.mjs` runs the built module in real `worker_threads`.
+- **Node.js shim** (`js/src`): the public interface of piscina 5.3.2, so the package is a
+  drop-in replacement: options, validation and error messages, queues, load balancers,
+  abort, `move()`, histograms, async resources, `close()` and `destroy()`.
+- **Option `spin`** (default `true`): bounded adaptive spin, at most 50 µs, before an idle
+  worker sleeps.
+- **piscina compatibility suite** (`compat/piscina-5.3.2`, `scripts/compat.mjs`): piscina's
+  own tests, vendored unmodified and pinned by sha256, run against vortex or piscina.
+  Every known behaviour difference is listed in `docs/COMPAT.md`.
+- **Benchmark harness** (`bench/`): gated, interleaved runs of vortex, piscina, tinypool,
+  workerpool and three minimal ablation engines; results in `bench/results/`.
+- **Phase 3 performance fixes**: each worker's balancer view is built once; the idle spin
+  reads the clock every 64 iterations; push prefetch stages the next queued task behind a
+  busy worker's current one; the per-task main-thread path keeps only what piscina's
+  semantics need; a hybrid completion wake posts a port message when the main thread is
+  waiting. Echo throughput at 4 threads went from 122k to 397k tasks/s on the bench machine
+  (`docs/design/09-bench.md`).
+- Repository files: README with charts drawn by `scripts/bench-charts.mjs`, changelog,
+  citation metadata, contributing guide, code of conduct, security policy, `llms.txt`, CI,
+  Dependabot, and issue and pull request templates.
+
+### Known issues
+
+- Under the `tsx` loader, a worker running a `while (true)` task can occasionally survive
+  `terminate()`, so `destroy()` never settles (`docs/design/08-node-shim.md` §8.8).

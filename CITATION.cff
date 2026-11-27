@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+type: software
+title: "vortex"
+abstract: >-
+  A drop-in replacement for the piscina 5.3.2 worker thread pool for Node.js. It keeps
+  piscina's public interface and options, and passes piscina's own test suite unmodified,
+  while queues, placement, completion and worker accounting live in one SharedArrayBuffer.
+  The current core is written in Rust (no_std, no allocator, lock-free) and compiled to
+  WebAssembly with shared memory; a TypeScript shim provides the piscina interface.
+authors:
+  - name: "Avarok Cybersecurity"
+version: "0.1.0"
+license: "MIT OR Apache-2.0"
+repository-code: "https://github.com/Avarok-Cybersecurity/vortex"
+url: "https://github.com/Avarok-Cybersecurity/vortex"
+keywords:
+  - "nodejs"
+  - "worker-threads"
+  - "thread-pool"
+  - "piscina"
+  - "webassembly"
+  - "rust"
+  - "shared-memory"
+  - "lock-free"

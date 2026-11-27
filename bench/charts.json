@@ -1,0 +1,9 @@
+{
+  "inputs": ["bench/results/final-t4.jsonl", "bench/results/final-t8.jsonl"],
+  "series": [
+    { "impl": "vortex@s5", "label": "vortex (Rust/wasm core)" },
+    { "impl": "piscina", "label": "piscina 5.3.2" },
+    { "impl": "tinypool", "label": "tinypool 2.2.0" },
+    { "impl": "workerpool", "label": "workerpool 10.0.3" }
+  ]
+}
