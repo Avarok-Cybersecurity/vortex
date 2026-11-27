@@ -1,0 +1,40 @@
+# vortex: design
+
+vortex is a worker thread pool whose core (queues, scheduling, worker accounting,
+backpressure, timing) is Rust compiled to `wasm32-unknown-unknown` with shared memory,
+and whose public interface is a drop-in replacement for
+[piscina](https://github.com/piscinajs/piscina) **5.3.2**.
+
+Status: phase 1 (design). No implementation yet.
+
+## Chapters
+
+1. [The interface vortex matches](design/01-interface.md): pinned version, every
+   export, option, method, event, property, static, worker convention and error
+   string, with defaults and validation.
+2. [Architecture](design/02-architecture.md): one shared `WebAssembly.Memory`, the
+   Rust core (`no_std`, lock-free, no allocator, survives a worker killed at any
+   instruction), the JS shim and why each JS piece cannot be Rust, task lifecycle,
+   scheduling modes, the three-lane codec, browsers.
+3. [Where the speed comes from](design/03-speed.md): piscina's per-task costs read
+   from its source, the techniques that remove them, their risks, and honest limits.
+4. [Proof plan](design/04-proof.md): piscina's own test suite run unmodified against
+   vortex, the benchmark harness and its rules, Rust concurrency tests (loom, death
+   injection).
+5. [Phased plan and owner questions](design/05-plan.md).
+
+## Decisions in one place
+
+- Reference: piscina `v5.3.2` (commit `6c7e546`); 6.x is a later additive layer.
+- Shared state lives in one shared wasm memory; the main thread is the only allocator;
+  workers never allocate and the core never takes a lock.
+- Workers pull tasks from a shared MPMC ring (default balancer); a custom
+  `loadBalancer` switches to per-worker push rings; a custom `taskQueue` replaces only
+  the pending tier.
+- The main thread never blocks: one `Atomics.waitAsync` drains completions in batches.
+- Idle workers spin for an adaptive, capped budget, then park with
+  `memory.atomic.wait32`.
+- Values move through a fast shared-memory lane when exactness against
+  `structuredClone` is proven, otherwise through `postMessage`, which is also the only
+  lane for transfers and `SharedArrayBuffer`.
+- Every performance claim is measured with machine load beside the number.
