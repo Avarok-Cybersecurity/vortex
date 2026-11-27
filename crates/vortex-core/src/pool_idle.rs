@@ -5,6 +5,11 @@ use crate::futex::Futex;
 use crate::pool::Core;
 use crate::sync::Ordering;
 
+/// Spin iterations between clock reads. A clock read can cost far more than a check for
+/// work (on wasm it is an import call into the host), so the budget is checked every
+/// `CLOCK_STRIDE` iterations; the overshoot is at most that many checks.
+const CLOCK_STRIDE: u32 = 64;
+
 impl<'a> Core<'a> {
     /// Idle worker: spins up to its budget, then parks. Returns when work may be
     /// available (or spuriously); the caller retries `take`.
@@ -28,13 +33,22 @@ impl<'a> Core<'a> {
         let cap = self.layout.config.spin_cap_us as u64;
         let budget = &self.spin_budget[worker as usize];
         let current = budget.load(Ordering::Relaxed) as u64;
-        let start = clock.now_us();
-        while clock.now_us().saturating_sub(start) < current {
-            if has_work() {
-                budget.store(current.saturating_mul(2).min(cap) as u32, Ordering::Relaxed);
-                return;
+        if current > 0 {
+            let start = clock.now_us();
+            let mut spins: u32 = 0;
+            loop {
+                if has_work() {
+                    budget.store(current.saturating_mul(2).min(cap) as u32, Ordering::Relaxed);
+                    return;
+                }
+                crate::sync::spin_hint();
+                spins = spins.wrapping_add(1);
+                if spins.is_multiple_of(CLOCK_STRIDE)
+                    && clock.now_us().saturating_sub(start) >= current
+                {
+                    break;
+                }
             }
-            crate::sync::spin_hint();
         }
         let before = clock.now_us();
         self.parking.park(worker, futex, has_work);
