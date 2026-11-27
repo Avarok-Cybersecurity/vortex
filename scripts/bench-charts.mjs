@@ -26,11 +26,11 @@ const inputs = config.inputs.map((file) => join(root, file));
 
 const THEMES = {
   light: { surface: '#fcfcfb', text: '#0b0b0b', muted: '#52514e', grid: '#e4e3df',
-    colors: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100'] },
+    colors: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4'] },
   dark: { surface: '#1a1a19', text: '#f0efec', muted: '#c3c2b7', grid: '#34332f',
-    colors: ['#3987e5', '#d95926', '#199e70', '#c98500'] },
+    colors: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181'] },
 };
-if (series.length > THEMES.light.colors.length) throw new Error('at most 4 series per chart');
+if (series.length > THEMES.light.colors.length) throw new Error('at most 5 series per chart');
 
 const records = inputs.flatMap((file) => readFileSync(file, 'utf8')
   .split('\n').filter((line) => line.trim() !== '').map((line) => JSON.parse(line)))
