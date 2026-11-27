@@ -87,10 +87,13 @@ jobs:
         run: >-
           node crates/vortex-wasm/tests-node/smoke.mjs
           target/wasm/wasm32-unknown-unknown/release/vortex_wasm.wasm 100000 4
+      # One test file per CPU. At 4 on a 2-CPU runner the run queue sat near 12 and
+      # piscina's own build failed test-is-buffer-transferred in 5 of 16 runs (its 5 ms
+      # timer must fire inside a 10 ms wait); at nproc, 0 of 48 for piscina and both cores.
       - name: piscina 5.3.2's suite, unmodified, against vortex (JS core, the default)
-        run: npm run compat:vortex -- 4
+        run: npm run compat:vortex -- "$(nproc)"
       - name: piscina 5.3.2's suite, unmodified, against vortex (Rust core)
-        run: npm run compat:vortex-rust -- 4
+        run: npm run compat:vortex-rust -- "$(nproc)"
 
   charts:
     name: charts match bench/results

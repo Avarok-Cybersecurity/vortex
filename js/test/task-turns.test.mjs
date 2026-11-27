@@ -1,10 +1,9 @@
 // With `atomics: 'disabled'` piscina starts every task from a port message, so timers
-// that came due while a worker was busy usually run before its next task. A worker that
-// started the next task in the same turn as the last one's result broke that whenever
-// the thread was descheduled between tasks: piscina's suite (test-is-buffer-transferred)
-// failed that way on a 2-CPU CI runner, on both cores. Vortex now guarantees the order;
-// piscina is not asserted here, because a task message that arrives while the worker is
-// still in its poll callback is delivered in that callback, and on Linux CI it was.
+// that came due while a worker was busy usually run before its next task. Vortex started
+// a task already staged in the worker's inbox in the same turn as the last result, ahead
+// of such timers. It now guarantees the order. piscina is not asserted here: a task
+// message that arrives while the worker is still in its poll callback is taken in that
+// callback, and on Linux CI it was.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';

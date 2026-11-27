@@ -57,11 +57,14 @@ Nothing has been published yet. Everything below will make up the first release,
   completion stranded. Modelled in `loom_main_wait.rs`.
 - A `MSG_WAKE` read off a port while a drain took port results was discarded.
 - The benchmark harness no longer stops at a hung cell; it records it.
-- With `atomics: 'disabled'` a worker started its next task in the same event-loop turn
-  as the last one's result, ahead of timers that came due during the task (both cores;
-  piscina's `test-is-buffer-transferred` failed on a loaded 2-CPU runner). The next task
-  now waits for a timers phase, as a piscina task message usually does
-  (`js/test/task-turns.test.mjs`). Disabled-mode throughput drops to piscina's level.
+- With `atomics: 'disabled'` a worker started a task already staged in its inbox in the
+  same event-loop turn as the last one's result, ahead of timers that came due during
+  the task (both cores). The next task now waits for a timers phase, as a piscina task
+  message usually does (`js/test/task-turns.test.mjs`). Disabled-mode throughput drops
+  to piscina's level.
+- CI ran piscina's suite at 4 test files on a 2-CPU runner; the saturated runner failed
+  `test-is-buffer-transferred` for piscina itself (5 of 16 runs) and for vortex alike.
+  It now runs one file per CPU.
 - `npm run test:js` on Node 20, which does not expand globs in `--test`.
 
 ### Known issues

@@ -215,7 +215,7 @@ Rust core cheap to call:
    a 30-byte limit). f64 exports were considered too, so the change did not move any
    call off the generic wrapper.
 
-Three defects found while measuring (the third by CI):
+Three defects found while measuring (the third while chasing a CI failure):
 
 - Main-thread lost wake-up (both cores, every earlier build). A worker advanced
   `DONE_SEQ` with its done bits and swapped `MAIN_WAITING` afterwards; a completion the
@@ -230,11 +230,15 @@ Three defects found while measuring (the third by CI):
 - A `MSG_WAKE` read off a port while a drain took port results was discarded. The main
   thread now wakes on `MSG_WAKE` alone (it arrived first anyway), and a drain that saw
   one wakes again when it ends.
-- With `atomics: 'disabled'` the worker took its next task in the same turn as the last
-  result. piscina starts each task from a port message, so a timers phase usually comes
-  between (not always: a message that arrives during the poll callback is taken in it); a 5 ms timer that came due while the thread was descheduled ran after the next
-  task here. Worker logs from a 2-CPU runner showed `pump` returning 15-27 ms after the
-  result and the next task starting before the timer. The next task now starts from an
-  immediate queued by an immediate (a self-message is not enough: after a `waitAsync`
-  wake libuv delivers it in the same poll pass). Blocking mode keeps going at once, as
-  piscina's atomics loop does.
+- With `atomics: 'disabled'` the worker took a task already staged in its inbox in the
+  same turn as the last result. piscina starts each task from a port message, so a
+  timers phase usually comes between (not always: a message that arrives during the poll
+  callback is taken in it). The next task now starts from an immediate queued by an
+  immediate (a self-message is not enough: after a `waitAsync` wake libuv delivers it in
+  the same poll pass). Blocking mode keeps going at once, as piscina's atomics loop does.
+  Disabled-mode echo fell from 266-287k to 125k tasks/s (piscina 117k; M3 Max, Node
+  22.23.2).
+
+Not a defect: CI's `test-is-buffer-transferred` failures (PR #1). The suite ran 4 files
+on a 2-CPU runner (run queue near 12); piscina 5.3.2 itself failed it in 5 of 16 runs
+there, vortex in 10 of 32. At one file per CPU: 0 of 48 for all three.
