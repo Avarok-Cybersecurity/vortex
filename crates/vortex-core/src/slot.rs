@@ -118,6 +118,15 @@ impl<'a> SlotTable<'a> {
         self.states[slot].store(word.0, Ordering::Release);
     }
 
+    /// Main thread: hands a just-allocated slot straight to `worker` (push mode), so it
+    /// never passes through `Queued`. Flags are written before the state, as in `publish`.
+    pub fn assign(&self, ticket: Ticket, worker: u32, flags: u32) {
+        let slot = ticket.slot() as usize;
+        self.flags[slot].store(flags, Ordering::Relaxed);
+        let word = Word::new(ticket.generation(), worker, State::Running);
+        self.states[slot].store(word.0, Ordering::Release);
+    }
+
     /// Worker. `busy` = the worker already has a task in flight.
     pub fn try_claim(&self, ticket: Ticket, worker: u32, busy: bool) -> Claim {
         let slot = ticket.slot() as usize;
@@ -140,8 +149,9 @@ impl<'a> SlotTable<'a> {
         }
     }
 
-    /// Worker, after writing the result. Returns false only if the slot was not running
-    /// on this worker, which means the caller's bookkeeping is broken.
+    /// Worker, after writing the result. Returns false if the slot is no longer running
+    /// on this worker under this generation: the main thread has written the worker off
+    /// (it is being terminated) and the result must be dropped.
     pub fn complete(&self, ticket: Ticket, worker: u32) -> bool {
         let running = Word::new(ticket.generation(), worker, State::Running);
         let done = Word::new(ticket.generation(), worker, State::Done);

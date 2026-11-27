@@ -36,6 +36,39 @@ pub extern "C" fn vortex_create(
     base
 }
 
+/// Largest `workers` value `vortex_create` accepts.
+#[unsafe(no_mangle)]
+pub extern "C" fn vortex_max_workers() -> u32 {
+    vortex_core::slot::MAX_WORKERS
+}
+
+/// Largest `slots` value `vortex_create` accepts.
+#[unsafe(no_mangle)]
+pub extern "C" fn vortex_max_slots() -> u32 {
+    vortex_core::layout::MAX_SLOTS
+}
+
+/// Bytes `vortex_create` would grow memory by for this config, or 0 if invalid. Pure:
+/// lets the shim size a `WebAssembly.Memory` exactly before creating the region.
+#[unsafe(no_mangle)]
+pub extern "C" fn vortex_plan_bytes(
+    slots: u32,
+    workers: u32,
+    worker_histograms: u32,
+    spin_cap_us: u32,
+    slot_bytes: u32,
+    stack_bytes: u32,
+) -> u32 {
+    let config = Config {
+        slots,
+        workers,
+        worker_histograms: worker_histograms != 0,
+        spin_cap_us,
+        slot_bytes,
+    };
+    region::plan(config, stack_bytes).map_or(0, |(_, meta)| meta.total())
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn vortex_arena(base: u32) -> u32 {
     region::arena(base)

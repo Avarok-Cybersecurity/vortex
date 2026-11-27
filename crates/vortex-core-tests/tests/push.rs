@@ -1,0 +1,106 @@
+//! Single-threaded behaviour of push mode through `Core`.
+#![cfg(not(loom))]
+
+mod support;
+
+use support::{BlockingFutex, Region, config};
+use vortex_core::layout::Config;
+use vortex_core::pool::HistId;
+use vortex_core::slot::State;
+
+fn with_worker_histograms(slots: u32, workers: u32) -> Config {
+    Config {
+        worker_histograms: true,
+        ..config(slots, workers)
+    }
+}
+
+#[test]
+fn an_assigned_task_reaches_only_its_worker_and_completes() {
+    let region = Region::new(with_worker_histograms(4, 2));
+    let core = region.core();
+    core.init();
+    let f = BlockingFutex::new();
+    let t = core.reserve().unwrap();
+    core.assign(t, 1, 0, &f);
+    assert_eq!(core.slots.word(t.slot()).state(), State::Running);
+    assert_eq!(core.next_assigned(0), None);
+    assert_eq!(core.next_assigned(1), Some(t));
+    assert_eq!(core.next_assigned(1), None);
+    assert!(core.finish_assigned(1, t, 9, &f));
+    let mut got = vec![];
+    core.drain(|x| got.push(x));
+    assert_eq!(got, vec![t]);
+    assert_eq!(core.histogram(HistId::Worker(1)).max(), 9);
+    assert_eq!(
+        core.histogram(HistId::RunTime).count(),
+        0,
+        "main records run time"
+    );
+}
+
+#[test]
+fn tasks_arrive_in_assignment_order() {
+    let region = Region::new(config(8, 1));
+    let core = region.core();
+    core.init();
+    let f = BlockingFutex::new();
+    let sent: Vec<_> = (0..8)
+        .map(|_| {
+            let t = core.reserve().unwrap();
+            core.assign(t, 0, 0, &f);
+            t
+        })
+        .collect();
+    let got: Vec<_> = std::iter::from_fn(|| core.next_assigned(0)).collect();
+    assert_eq!(got, sent);
+}
+
+#[test]
+fn a_written_off_task_cannot_be_finished_after_its_slot_is_reused() {
+    let region = Region::new(config(1, 2));
+    let core = region.core();
+    core.init();
+    let f = BlockingFutex::new();
+    let old = core.reserve().unwrap();
+    core.assign(old, 0, 0, &f);
+    assert_eq!(core.next_assigned(0), Some(old));
+    let mut lost = vec![];
+    core.recover(0, &f, |t, s| lost.push((t, s)));
+    assert_eq!(lost, vec![(old, State::Running)]);
+    core.release(old);
+    let new = core.reserve().unwrap();
+    core.assign(new, 1, 0, &f);
+    assert!(
+        !core.finish_assigned(0, old, 1, &f),
+        "stale ticket must be refused"
+    );
+    assert_eq!(core.slots.word(new.slot()).state(), State::Running);
+}
+
+#[test]
+fn recovery_empties_the_dead_workers_inbox() {
+    let region = Region::new(config(2, 1));
+    let core = region.core();
+    core.init();
+    let f = BlockingFutex::new();
+    let t = core.reserve().unwrap();
+    core.assign(t, 0, 0, &f);
+    core.recover(0, &f, |_, _| {});
+    assert!(!core.inboxes.has_work(0));
+    assert_eq!(core.next_assigned(0), None);
+}
+
+#[test]
+fn a_waiting_worker_with_work_present_does_not_wait() {
+    let region = Region::new(config(2, 1));
+    let core = region.core();
+    core.init();
+    let f = BlockingFutex::new();
+    assert!(core.prepare_wait_assigned(0).is_some());
+    core.parking.withdraw(0);
+    let t = core.reserve().unwrap();
+    core.assign(t, 0, 0, &f);
+    assert_eq!(core.prepare_wait_assigned(0), None);
+    assert!(!core.parking.is_parked(0));
+}

@@ -2,11 +2,11 @@
 //! Time is always passed in (`now_us`, microseconds since the pool's epoch); the core
 //! reads no clock and performs no I/O.
 
-use crate::clock::Clock;
 use crate::dispatch::{Dispatch, Pop};
 use crate::done::DoneSet;
 use crate::freelist::FreeList;
 use crate::futex::Futex;
+use crate::inbox::Inboxes;
 use crate::layout::{Layout, Span, hdr};
 use crate::park::{MainWaiter, Parking};
 use crate::slot::{CancelOutcome, SlotTable, State, Ticket};
@@ -22,7 +22,8 @@ pub struct Core<'a> {
     pub done: DoneSet<'a>,
     pub parking: Parking<'a>,
     pub main_waiter: MainWaiter<'a>,
-    spin_budget: &'a [AtomicU32],
+    pub inboxes: Inboxes<'a>,
+    pub(crate) spin_budget: &'a [AtomicU32],
     created_us: &'a [AtomicU64],
     pub(crate) histograms: &'a [AtomicU64],
 }
@@ -77,6 +78,12 @@ impl<'a> Core<'a> {
             },
             main_waiter: MainWaiter {
                 waiting: &header[hdr::MAIN_WAITING],
+            },
+            inboxes: Inboxes {
+                heads: span(w32, layout.inbox_heads),
+                tails: span(w32, layout.inbox_tails),
+                cells: span(w32, layout.inbox_cells),
+                capacity: layout.inbox_capacity,
             },
             spin_budget: span(w32, layout.spin_budget),
             created_us: span(w64, layout.created_us),
@@ -138,9 +145,10 @@ impl<'a> Core<'a> {
 
     /// Main thread, after a worker's `'exit'`: reports every slot it owned (`Running`:
     /// lost; `Done`: result complete but not yet delivered), forgets its parked bit,
-    /// and passes any queued work to another parked worker.
+    /// empties its inbox, and passes any queued work to another parked worker.
     pub fn recover(&self, worker: u32, futex: &impl Futex, mut f: impl FnMut(Ticket, State)) {
         self.parking.forget(worker);
+        self.inboxes.reset(worker);
         for slot in 0..self.slots.len() as u16 {
             let w = self.slots.word(slot);
             if w.worker() == worker && matches!(w.state(), State::Running | State::Done) {
@@ -171,48 +179,33 @@ impl<'a> Core<'a> {
         pop
     }
 
-    /// Publishes a finished task (result already written) and records its run time.
-    pub fn finish(&self, worker: u32, ticket: Ticket, run_us: u64, futex: &impl Futex) {
-        assert!(
-            self.slots.complete(ticket, worker),
-            "finished a task this worker does not own"
-        );
-        self.histogram(HistId::RunTime).record(run_us);
+    /// Publishes a finished task (result already written) and records its run time in
+    /// the pool histogram and the worker's own. False: the task was written off (see
+    /// `SlotTable::complete`); nothing is recorded and the result must be dropped.
+    pub fn finish(&self, worker: u32, ticket: Ticket, run_us: u64, futex: &impl Futex) -> bool {
+        let accepted = self.complete(worker, ticket, run_us, futex);
+        if accepted {
+            self.histogram(HistId::RunTime).record(run_us);
+        }
+        accepted
+    }
+
+    /// Marks the slot done, records the worker histogram, notifies the main thread.
+    pub(crate) fn complete(
+        &self,
+        worker: u32,
+        ticket: Ticket,
+        run_us: u64,
+        futex: &impl Futex,
+    ) -> bool {
+        if !self.slots.complete(ticket, worker) {
+            return false;
+        }
         if self.layout.config.worker_histograms {
             self.histogram(HistId::Worker(worker)).record(run_us);
         }
         self.done.mark(ticket.slot());
         self.main_waiter.notify(self.done.seq(), futex);
-    }
-
-    /// Idle worker: spins up to its budget, then parks. Returns when work may be
-    /// available (or spuriously); the caller retries `take`.
-    ///
-    /// The budget tracks the observed gap between tasks: work found while spinning
-    /// grows it; after a sleep it becomes twice the slept time when that was under
-    /// `spin_cap_us` (a spin would have caught it), otherwise it halves, so it decays to
-    /// zero while the pool is idle. `spin_cap_us == 0` disables spinning.
-    pub fn idle_wait(&self, worker: u32, futex: &impl Futex, clock: &impl Clock) {
-        let cap = self.layout.config.spin_cap_us as u64;
-        let budget = &self.spin_budget[worker as usize];
-        let current = budget.load(Ordering::Relaxed) as u64;
-        let start = clock.now_us();
-        while clock.now_us().saturating_sub(start) < current {
-            if !self.dispatch.is_empty() {
-                budget.store(current.saturating_mul(2).min(cap) as u32, Ordering::Relaxed);
-                return;
-            }
-            crate::sync::spin_hint();
-        }
-        let before = clock.now_us();
-        self.parking
-            .park(worker, futex, || !self.dispatch.is_empty());
-        let slept = clock.now_us().saturating_sub(before);
-        let next = if slept < cap {
-            slept.saturating_mul(2).clamp(1, cap)
-        } else {
-            current / 2
-        };
-        budget.store(next as u32, Ordering::Relaxed);
+        true
     }
 }

@@ -27,6 +27,12 @@ pub struct Meta {
     total: u32,
 }
 
+impl Meta {
+    pub fn total(&self) -> u32 {
+        self.total
+    }
+}
+
 const fn align(n: usize, to: usize) -> usize {
     n.div_ceil(to) * to
 }

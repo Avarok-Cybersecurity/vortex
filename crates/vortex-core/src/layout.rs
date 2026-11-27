@@ -60,6 +60,7 @@ impl Span {
 pub struct Layout {
     pub config: Config,
     pub ring_capacity: u32,
+    pub inbox_capacity: u32,
     pub header: Span,
     pub states: Span,
     pub flags: Span,
@@ -70,6 +71,9 @@ pub struct Layout {
     pub park_words: Span,
     pub spin_budget: Span,
     pub free_items: Span,
+    pub inbox_heads: Span,
+    pub inbox_tails: Span,
+    pub inbox_cells: Span,
     pub created_us: Span,
     pub histograms: Span,
 }
@@ -94,6 +98,8 @@ impl Layout {
         // Twice the slots, so entries left behind by cancelled slots never fill the ring
         // before the producer can skip them.
         let ring_capacity = (2 * config.slots).next_power_of_two();
+        // A worker may hold every slot, so each inbox holds at least `slots` tickets.
+        let inbox_capacity = config.slots.next_power_of_two();
         let done_words = words_for_bits(slots);
 
         let header = Span {
@@ -109,6 +115,9 @@ impl Layout {
         let park_words = Span::after(park_mask, workers);
         let spin_budget = Span::after(park_words, workers);
         let free_items = Span::after(spin_budget, slots);
+        let inbox_heads = Span::after(free_items, workers);
+        let inbox_tails = Span::after(inbox_heads, workers);
+        let inbox_cells = Span::after(inbox_tails, workers * inbox_capacity as usize);
 
         let created_us = Span {
             start: 0,
@@ -120,6 +129,7 @@ impl Layout {
         Ok(Layout {
             config,
             ring_capacity,
+            inbox_capacity,
             header,
             states,
             flags,
@@ -130,13 +140,16 @@ impl Layout {
             park_words,
             spin_budget,
             free_items,
+            inbox_heads,
+            inbox_tails,
+            inbox_cells,
             created_us,
             histograms,
         })
     }
 
     pub const fn w32_len(&self) -> usize {
-        self.free_items.start + self.free_items.len
+        self.inbox_cells.start + self.inbox_cells.len
     }
 
     pub const fn w64_len(&self) -> usize {

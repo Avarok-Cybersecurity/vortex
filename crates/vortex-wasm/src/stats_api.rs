@@ -44,6 +44,12 @@ pub extern "C" fn vortex_hist_percentile(base: u32, id: u32, percentile: f64) ->
         .value_at_percentile(percentile) as f64
 }
 
+/// Records a value (µs; values below 1 count as 1) from any thread.
+#[unsafe(no_mangle)]
+pub extern "C" fn vortex_hist_record(base: u32, id: u32, us: f64) {
+    core_at(base).histogram(hist_id(id)).record(us as u64);
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn vortex_hist_reset(base: u32, id: u32) {
     core_at(base).histogram(hist_id(id)).reset();

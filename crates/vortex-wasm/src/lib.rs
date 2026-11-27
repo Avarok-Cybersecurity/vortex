@@ -6,6 +6,8 @@
 #[cfg(target_arch = "wasm32")]
 mod main_api;
 #[cfg(target_arch = "wasm32")]
+mod push_api;
+#[cfg(target_arch = "wasm32")]
 mod region;
 #[cfg(target_arch = "wasm32")]
 mod stats_api;

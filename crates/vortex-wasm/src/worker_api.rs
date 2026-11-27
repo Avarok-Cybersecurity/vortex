@@ -17,9 +17,10 @@ pub extern "C" fn vortex_take(base: u32, worker: u32, busy: u32, now_us: f64) ->
     }
 }
 
+/// 1 if the result was accepted, 0 if the task was written off (drop it).
 #[unsafe(no_mangle)]
-pub extern "C" fn vortex_finish(base: u32, worker: u32, ticket: u32, run_us: f64) {
-    core_at(base).finish(worker, Ticket(ticket), run_us as u64, &WasmFutex);
+pub extern "C" fn vortex_finish(base: u32, worker: u32, ticket: u32, run_us: f64) -> u32 {
+    core_at(base).finish(worker, Ticket(ticket), run_us as u64, &WasmFutex) as u32
 }
 
 /// Blocks this worker (spin, then `memory.atomic.wait32`) until work may be available.

@@ -53,6 +53,45 @@ impl<'a> Parking<'a> {
         false
     }
 
+    /// Worker, non-blocking form of `park` for a thread that must keep its event loop
+    /// running: returns the value to wait on with `Atomics.waitAsync(words[worker], v)`,
+    /// or `None` (bit withdrawn) when `has_work` is already true. After the wait
+    /// resolves the worker calls `withdraw`.
+    pub fn prepare(&self, worker: u32, has_work: impl Fn() -> bool) -> Option<u32> {
+        let w = worker as usize;
+        let ticket = self.words[w].load(Ordering::SeqCst);
+        self.set(w);
+        fence(Ordering::SeqCst);
+        if has_work() {
+            self.clear(w);
+            return None;
+        }
+        Some(ticket)
+    }
+
+    /// Worker, after an asynchronous wait from `prepare` resolved.
+    pub fn withdraw(&self, worker: u32) {
+        self.clear(worker as usize);
+    }
+
+    /// Producer, after giving `worker` work through its inbox. Wakes it only if it is
+    /// parked; false otherwise (it will find the work before it parks).
+    pub fn wake(&self, worker: u32, futex: &impl Futex) -> bool {
+        fence(Ordering::SeqCst);
+        let w = worker as usize;
+        if !self.is_parked(worker) || !self.clear(w) {
+            return false;
+        }
+        self.words[w].fetch_add(1, Ordering::SeqCst);
+        futex.wake(&self.words[w], 1);
+        true
+    }
+
+    /// Byte address of `worker`'s futex word, for `Atomics.waitAsync` in the shim.
+    pub fn word(&self, worker: u32) -> &AtomicU32 {
+        &self.words[worker as usize]
+    }
+
     /// Main thread, when a worker is gone: a dead worker must not absorb future wakes.
     pub fn forget(&self, worker: u32) {
         self.clear(worker as usize);
