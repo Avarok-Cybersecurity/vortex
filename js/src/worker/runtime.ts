@@ -9,7 +9,7 @@ import { Errors } from '../errors';
 import { isMovable } from '../common';
 import { kTransferable, kValue } from '../symbols';
 import { Arena, LANE_ARENA } from '../wasm/codec';
-import { EMPTY, u32, type VortexExports } from '../wasm/exports';
+import { EMPTY, INELIGIBLE, u32, type VortexExports } from '../wasm/exports';
 import { instantiate } from '../wasm/module';
 import { getHandler } from './handler';
 import { WorkerPort } from './port';
@@ -54,8 +54,12 @@ export class WorkerRuntime {
     this.#pumping = true;
     try {
       for (;;) {
-        let t: number;
-        while ((t = u32(this.#v.vortex_next(this.#base, this.#record))) !== EMPTY) this.#start(t);
+        for (;;) {
+          // A staged task waits until nothing is in flight (piscina starts it then).
+          const t = u32(this.#v.vortex_next(this.#base, this.#record, this.#inFlight > 0 ? 1 : 0));
+          if (t === EMPTY || t === INELIGIBLE) break;
+          this.#start(t);
+        }
         if (this.#inFlight > 0) return;
         if (this.blocking) {
           this.#v.vortex_idle_wait_assigned(this.#base, this.#record);

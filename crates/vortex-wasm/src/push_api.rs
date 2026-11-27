@@ -1,9 +1,11 @@
 //! Push-mode exports (the main thread chooses each task's worker).
 
 use crate::region::{JsClock, core_at};
-use crate::worker_api::EMPTY;
+use crate::worker_api::{EMPTY, INELIGIBLE};
+use vortex_core::dispatch::Pop;
 use vortex_core::futex::WasmFutex;
 use vortex_core::slot::Ticket;
+use vortex_core::slot_stage::Unstage;
 
 /// Main thread: give a reserved, written slot to `worker` and wake it if parked.
 #[unsafe(no_mangle)]
@@ -11,10 +13,27 @@ pub extern "C" fn vortex_assign(base: u32, ticket: u32, worker: u32, flags: u32)
     core_at(base).assign(Ticket(ticket), worker, flags, &WasmFutex);
 }
 
-/// Worker: next assigned ticket, or `EMPTY`.
+/// Main thread: stage a reserved, written slot for a busy `worker` (push prefetch).
 #[unsafe(no_mangle)]
-pub extern "C" fn vortex_next(base: u32, worker: u32) -> u32 {
-    core_at(base).next_assigned(worker).map_or(EMPTY, |t| t.0)
+pub extern "C" fn vortex_stage(base: u32, ticket: u32, worker: u32, flags: u32) {
+    core_at(base).stage(Ticket(ticket), worker, flags, &WasmFutex);
+}
+
+/// Main thread: 1 if the staged task was withdrawn (slot released), 0 if it started.
+#[unsafe(no_mangle)]
+pub extern "C" fn vortex_unstage(base: u32, ticket: u32, worker: u32) -> u32 {
+    (core_at(base).unstage(Ticket(ticket), worker) == Unstage::Withdrawn) as u32
+}
+
+/// Worker: next assigned ticket, `INELIGIBLE` (a staged task waits while `busy`), or
+/// `EMPTY`.
+#[unsafe(no_mangle)]
+pub extern "C" fn vortex_next(base: u32, worker: u32, busy: u32) -> u32 {
+    match core_at(base).next_assigned(worker, busy != 0) {
+        Pop::Claimed(t) => t.0,
+        Pop::Empty => EMPTY,
+        Pop::Ineligible => INELIGIBLE,
+    }
 }
 
 /// Worker: 1 if the result was accepted, 0 if the task was written off (drop it).

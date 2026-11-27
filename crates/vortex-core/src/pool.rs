@@ -144,14 +144,16 @@ impl<'a> Core<'a> {
     }
 
     /// Main thread, after a worker's `'exit'`: reports every slot it owned (`Running`:
-    /// lost; `Done`: result complete but not yet delivered), forgets its parked bit,
+    /// lost; `Done`: result complete but not yet delivered; `Staged`: never claimed), forgets its parked bit,
     /// empties its inbox, and passes any queued work to another parked worker.
     pub fn recover(&self, worker: u32, futex: &impl Futex, mut f: impl FnMut(Ticket, State)) {
         self.parking.forget(worker);
         self.inboxes.reset(worker);
         for slot in 0..self.slots.len() as u16 {
             let w = self.slots.word(slot);
-            if w.worker() == worker && matches!(w.state(), State::Running | State::Done) {
+            if w.worker() == worker
+                && matches!(w.state(), State::Running | State::Done | State::Staged)
+            {
                 f(Ticket::new(slot, w.generation()), w.state());
             }
         }

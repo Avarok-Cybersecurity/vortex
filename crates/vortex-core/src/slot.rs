@@ -17,6 +17,9 @@ pub enum State {
     Running,
     Done,
     Cancelled,
+    /// In one worker's inbox ahead of time (push prefetch): the worker may claim it once
+    /// it has nothing in flight; until then the main thread may withdraw it.
+    Staged,
 }
 
 impl State {
@@ -27,6 +30,7 @@ impl State {
             State::Running => 2,
             State::Done => 3,
             State::Cancelled => 4,
+            State::Staged => 5,
         }
     }
 
@@ -37,6 +41,7 @@ impl State {
             2 => State::Running,
             3 => State::Done,
             4 => State::Cancelled,
+            5 => State::Staged,
             _ => panic!("corrupt slot state word"),
         }
     }
@@ -44,7 +49,7 @@ impl State {
 
 /// `[generation:16][worker:12][state:4]`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Word(u32);
+pub struct Word(pub(crate) u32);
 
 impl Word {
     pub const fn new(generation: u16, worker: u32, state: State) -> Word {

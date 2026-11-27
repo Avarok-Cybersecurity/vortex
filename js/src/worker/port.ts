@@ -2,7 +2,7 @@
 // the ticket that needs them, so a missing one can always be pulled synchronously.
 import { receiveMessageOnPort, type MessagePort } from 'node:worker_threads';
 
-import { MSG_NAME, MSG_NUDGE, MSG_TASK, type ToWorker } from '../protocol';
+import { MSG_DROP, MSG_NAME, MSG_NUDGE, MSG_TASK, type ToWorker } from '../protocol';
 
 export interface TaskName { filename: string, name: string }
 
@@ -23,6 +23,9 @@ export class WorkerPort {
         return false;
       case MSG_NUDGE:
         return true;
+      case MSG_DROP:
+        this.#tasks.delete(message.ticket);
+        return false;
     }
   }
 

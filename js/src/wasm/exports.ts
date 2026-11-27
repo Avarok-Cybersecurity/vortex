@@ -12,6 +12,8 @@ export interface MainExports {
   vortex_seq_addr (base: number): number
   vortex_reserve (base: number): number
   vortex_assign (base: number, ticket: number, worker: number, flags: number): void
+  vortex_stage (base: number, ticket: number, worker: number, flags: number): void
+  vortex_unstage (base: number, ticket: number, worker: number): number
   vortex_drain (base: number): number
   vortex_release (base: number, ticket: number): void
   vortex_recover (base: number, worker: number): number
@@ -19,7 +21,7 @@ export interface MainExports {
 }
 
 export interface WorkerExports {
-  vortex_next (base: number, worker: number): number
+  vortex_next (base: number, worker: number, busy: number): number
   vortex_finish_assigned (base: number, worker: number, ticket: number, runUs: number): number
   vortex_idle_wait_assigned (base: number, worker: number): void
   vortex_prepare_wait (base: number, worker: number): number
@@ -42,9 +44,10 @@ export interface VortexExports extends MainExports, WorkerExports, StatsExports 
   __stack_pointer: WebAssembly.Global
 }
 
-/** Sentinels of the FFI (crates/vortex-wasm: NO_SLOT, EMPTY). */
+/** Sentinels of the FFI (crates/vortex-wasm: NO_SLOT, EMPTY, INELIGIBLE). */
 export const NO_SLOT = 0xFFFFFFFF;
 export const EMPTY = 0xFFFFFFFF;
+export const INELIGIBLE = 0xFFFFFFFE;
 
 /** Histogram ids of the FFI: run time, wait time, then one per worker record. */
 export const HIST_RUN = 0;

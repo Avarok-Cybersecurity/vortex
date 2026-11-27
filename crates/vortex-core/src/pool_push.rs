@@ -3,9 +3,11 @@
 //! histograms are shared with pull mode (`pool.rs`).
 
 use crate::clock::Clock;
+use crate::dispatch::Pop;
 use crate::futex::Futex;
 use crate::pool::Core;
-use crate::slot::Ticket;
+use crate::slot::{State, Ticket};
+use crate::slot_stage::Unstage;
 
 impl<'a> Core<'a> {
     /// Main thread. `ticket` comes from `reserve` and its payload is already written.
@@ -15,9 +17,46 @@ impl<'a> Core<'a> {
         self.parking.wake(worker, futex);
     }
 
-    /// Worker: the next task handed to it, oldest first.
-    pub fn next_assigned(&self, worker: u32) -> Option<Ticket> {
-        self.inboxes.pop(worker)
+    /// Main thread: hands a reserved, written slot to a busy `worker` ahead of time (see
+    /// `slot_stage`). It is woken in case it went idle since the caller looked.
+    pub fn stage(&self, ticket: Ticket, worker: u32, flags: u32, futex: &impl Futex) {
+        self.slots.stage(ticket, worker, flags);
+        self.inboxes.push(worker, ticket);
+        self.parking.wake(worker, futex);
+    }
+
+    /// Main thread: takes back a staged task. On `Withdrawn` the slot has been released.
+    pub fn unstage(&self, ticket: Ticket, worker: u32) -> Unstage {
+        let outcome = self.slots.unstage(ticket, worker);
+        if outcome == Unstage::Withdrawn {
+            self.free.release(&self.slots, ticket);
+        }
+        outcome
+    }
+
+    /// Worker: the next task handed to it, oldest first. A staged task is claimed only
+    /// when `busy` is false (it waits behind the one in flight); a withdrawn or recycled
+    /// entry is skipped.
+    pub fn next_assigned(&self, worker: u32, busy: bool) -> Pop {
+        while let Some(ticket) = self.inboxes.peek(worker) {
+            let word = self.slots.word(ticket.slot());
+            let current = word.generation() == ticket.generation();
+            if current && word.state() == State::Staged && word.worker() == worker {
+                if busy {
+                    return Pop::Ineligible;
+                }
+                self.inboxes.pop(worker);
+                if self.slots.claim_staged(ticket, worker) {
+                    return Pop::Claimed(ticket);
+                }
+                continue;
+            }
+            self.inboxes.pop(worker);
+            if current && word.state() == State::Running && word.worker() == worker {
+                return Pop::Claimed(ticket);
+            }
+        }
+        Pop::Empty
     }
 
     /// Worker: publishes an assigned task's result. The pool run-time histogram is

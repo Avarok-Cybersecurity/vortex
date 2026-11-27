@@ -11,6 +11,7 @@ import { TaskInfo, type TransferList } from '../queue/task_info';
 import { kWorkerData } from '../symbols';
 import type { ThreadPool } from './thread_pool';
 import type { PiscinaWorker, WorkerInfo } from './worker_info';
+import { stageQueued, stealStaged } from './prefetch';
 
 export interface TaskRequest {
   filename: string | null
@@ -20,6 +21,22 @@ export interface TaskRequest {
 }
 
 export function onWorkerAvailable (pool: ThreadPool, info: WorkerInfo): void {
+  distributeQueued(pool);
+  if (pool.prefetch) {
+    if (stealStaged(pool, info)) distributeQueued(pool);
+    stageQueued(pool);
+  }
+  if (pool.options.idleTimeout === Infinity) return;
+  if (info.currentUsage() === 0 && pool.workers.size > pool.options.minThreads) {
+    info.setIdleTimeout(() => {
+      // Work arrived meanwhile: the timeout is set again when it finishes.
+      if (info.currentUsage() !== 0) return;
+      if (pool.workers.size > pool.options.minThreads) pool.removeWorker(info);
+    }, pool.options.idleTimeout);
+  }
+}
+
+function distributeQueued (pool: ThreadPool): void {
   let workers: PiscinaWorker[] | null = null;
   while (pool.taskQueue.size > 0 || pool.skipQueue.length > 0) {
     // Tasks skipped earlier go first.
@@ -31,14 +48,6 @@ export function onWorkerAvailable (pool: ThreadPool, info: WorkerInfo): void {
       continue;
     }
     break;
-  }
-  if (pool.options.idleTimeout === Infinity) return;
-  if (info.currentUsage() === 0 && pool.workers.size > pool.options.minThreads) {
-    info.setIdleTimeout(() => {
-      // Work arrived meanwhile: the timeout is set again when it finishes.
-      if (info.currentUsage() !== 0) return;
-      if (pool.workers.size > pool.options.minThreads) pool.removeWorker(info);
-    }, pool.options.idleTimeout);
   }
 }
 
@@ -122,14 +131,15 @@ export function runTask (pool: ThreadPool, task: unknown, request: TaskRequest, 
     taskInfo.setAbortListener(signal);
   }
 
-  if (pool.taskQueue.size > 0) {
+  if (pool.queued > 0) {
     const totalCapacity = pool.options.maxQueue + pool.pendingCapacity();
-    if (pool.taskQueue.size >= totalCapacity) {
+    if (pool.queued >= totalCapacity) {
       reject(pool.options.maxQueue === 0 ? Errors.NoTaskQueueAvailable() : Errors.TaskQueueAtLimit());
     } else {
       pool.taskQueue.push(taskInfo);
       // Spawn eagerly so a cold pool does not serialize the first burst.
       if (pool.workers.size < pool.options.maxThreads) pool.addNewWorker();
+      stageQueued(pool);
     }
     queueMicrotask(() => pool.maybeDrain());
     return promise;
@@ -141,6 +151,7 @@ export function runTask (pool: ThreadPool, task: unknown, request: TaskRequest, 
     if (pool.options.maxQueue <= 0 && pool.pendingCapacity() === 0) {
       reject(Errors.NoTaskQueueAvailable());
     }
+    stageQueued(pool);
   }
   queueMicrotask(() => pool.maybeDrain());
   return promise;

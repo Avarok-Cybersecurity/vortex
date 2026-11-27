@@ -100,7 +100,7 @@ export default class Piscina<T = unknown, R = unknown> extends EventEmitterAsync
 
   get queueSize (): number {
     const pool = this.#pool;
-    return Math.max(pool.taskQueue.size + pool.skipQueue.length - pool.pendingCapacity(), 0);
+    return Math.max(pool.queued + pool.skipQueue.length - pool.pendingCapacity(), 0);
   }
 
   get completed (): number { return this.#pool.completed; }

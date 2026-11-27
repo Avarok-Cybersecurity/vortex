@@ -81,7 +81,7 @@ export function attachWorker (backend, handle, w) {
   const pull = backend === 'wasm-pull';
   const now = () => (nowMs() - handle.epochMs) * 1000;
   return {
-    next: pull ? () => u(v.vortex_take(base, w, 0, now())) : () => u(v.vortex_next(base, w)),
+    next: pull ? () => u(v.vortex_take(base, w, 0, now())) : () => u(v.vortex_next(base, w, 0)),
     finish: pull ? (t, us) => v.vortex_finish(base, w, t, us) : (t, us) => v.vortex_finish_assigned(base, w, t, us),
     idle: pull ? () => v.vortex_idle_wait(base, w) : () => v.vortex_idle_wait_assigned(base, w),
     arena: new Arena(handle.memory, handle.arena, SLOT_BYTES),

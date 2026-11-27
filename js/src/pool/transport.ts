@@ -11,6 +11,7 @@ import { coreLimits, createRegion, type Region } from '../wasm/module';
 export interface TicketOwner { complete (ticket: number): void }
 
 const STATE_RUNNING = 2;
+const STATE_STAGED = 5;
 
 export class Transport {
   readonly region: Region;
@@ -68,7 +69,8 @@ export class Transport {
     const lost: number[] = [];
     for (let i = 0; i < n; i++) {
       // Done-but-undelivered slots are still in the completion set; drain frees them.
-      if (u32(this.#i32[out + 2 * i + 1]!) === STATE_RUNNING) lost.push(u32(this.#i32[out + 2 * i]!));
+      const state = u32(this.#i32[out + 2 * i + 1]!);
+      if (state === STATE_RUNNING || state === STATE_STAGED) lost.push(u32(this.#i32[out + 2 * i]!));
     }
     for (const ticket of lost) this.release(ticket);
     this.#freeRecords.push(record);
@@ -95,6 +97,20 @@ export class Transport {
     this.#owners.set(ticket, owner);
     this.v.vortex_assign(this.base, ticket, record, 0);
     this.#arm();
+  }
+
+  /** Queues a written slot behind a busy worker record's current task (prefetch). */
+  stage (ticket: number, record: number, owner: TicketOwner): void {
+    this.#owners.set(ticket, owner);
+    this.v.vortex_stage(this.base, ticket, record, 0);
+    this.#arm();
+  }
+
+  /** Takes a staged slot back. True: withdrawn and released; false: the worker started it. */
+  unstage (ticket: number, record: number): boolean {
+    if (u32(this.v.vortex_unstage(this.base, ticket, record)) === 0) return false;
+    this.#owners.delete(ticket);
+    return true;
   }
 
   release (ticket: number): void {

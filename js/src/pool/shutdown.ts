@@ -8,9 +8,16 @@ import { Errors } from '../errors';
 import type { TaskInfo } from '../queue/task_info';
 import type { ThreadPool } from './thread_pool';
 import type { WorkerInfo } from './worker_info';
+import { withdrawStaged } from './prefetch';
+
+/** Staged tasks have not started: they go back to the queue before it is flushed. */
+function unstageAll (pool: ThreadPool): void {
+  for (const info of pool.workers) withdrawStaged(pool, info);
+}
 
 export async function destroy (pool: ThreadPool): Promise<void> {
   pool.destroying = true;
+  unstageAll(pool);
   while (pool.skipQueue.length > 0) {
     (pool.skipQueue.shift() as TaskInfo).done(Errors.ThreadTermination());
   }
@@ -29,6 +36,7 @@ export async function destroy (pool: ThreadPool): Promise<void> {
 
 /** Drops tasks no worker has started; started ones stay queued for the flush. */
 function abortUnstarted (pool: ThreadPool): void {
+  unstageAll(pool);
   const skipped = pool.skipQueue.length;
   for (let i = 0; i < skipped; i++) {
     const taskInfo = pool.skipQueue.shift() as TaskInfo;

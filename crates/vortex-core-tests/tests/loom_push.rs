@@ -8,9 +8,11 @@ mod support;
 use loom::sync::Arc;
 use loom::thread;
 use support::{BlockingFutex, Region, config};
+use vortex_core::dispatch::Pop;
 use vortex_core::futex::Futex;
 use vortex_core::pool::Core;
 use vortex_core::slot::Ticket;
+use vortex_core::slot_stage::Unstage;
 
 fn model(f: impl Fn() + Sync + Send + 'static) {
     let mut builder = loom::model::Builder::new();
@@ -30,9 +32,9 @@ fn assign(core: &Core<'_>, worker: u32, futex: &BlockingFutex) -> Ticket {
 fn receive(core: &Core<'_>, n: usize, wait: impl Fn(&Core<'_>)) -> Vec<Ticket> {
     let mut got = vec![];
     while got.len() < n {
-        match core.next_assigned(0) {
-            Some(t) => got.push(t),
-            None => wait(core),
+        match core.next_assigned(0, false) {
+            Pop::Claimed(t) => got.push(t),
+            Pop::Empty | Pop::Ineligible => wait(core),
         }
     }
     got
@@ -79,5 +81,27 @@ fn an_asynchronously_waiting_worker_receives_every_assigned_task() {
         let core = region.core();
         let sent = [assign(&core, 0, &futex), assign(&core, 0, &futex)];
         assert_eq!(worker.join().unwrap(), sent.to_vec());
+    });
+}
+
+#[test]
+fn a_staged_task_is_either_claimed_or_withdrawn_never_both() {
+    model(|| {
+        let region = Arc::new(Region::new(config(2, 1)));
+        region.core().init();
+        let futex = Arc::new(BlockingFutex::new());
+        let core = region.core();
+        let t = core.reserve().expect("free slot");
+        core.stage(t, 0, 0, &*futex);
+        let worker = {
+            let region = region.clone();
+            thread::spawn(move || matches!(region.core().next_assigned(0, false), Pop::Claimed(_)))
+        };
+        let withdrawn = core.unstage(t, 0) == Unstage::Withdrawn;
+        let claimed = worker.join().unwrap();
+        assert!(
+            claimed != withdrawn,
+            "claimed {claimed}, withdrawn {withdrawn}"
+        );
     });
 }

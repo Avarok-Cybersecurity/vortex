@@ -17,6 +17,7 @@ import { AsynchronouslyCreatedResourcePool } from './resource';
 import { Transport } from './transport';
 import { WorkerInfo } from './worker_info';
 import { onWorkerAvailable } from './admission';
+import { prefetchApplies, promoteStaged, withdrawStaged } from './prefetch';
 
 const WORKER_ENTRY = resolve(__dirname, '..', 'worker.js');
 
@@ -31,6 +32,9 @@ export class ThreadPool {
   readonly #awaitingRecord: WorkerInfo[] = [];
   readonly #startups = new Map<WorkerInfo, Omit<StartupMessage, 'record' | 'stackTop'>>();
   skipQueue: TaskInfo[] = [];
+  readonly prefetch: boolean;
+  /** Tasks staged in workers' inboxes; still queued for piscina's accounting. */
+  staged = 0;
   completed = 0;
   needsDrain = false;
   startingUp = false;
@@ -49,6 +53,7 @@ export class ThreadPool {
     this.workers = new AsynchronouslyCreatedResourcePool<WorkerInfo>(options.concurrentTasksPerWorker);
     this.workers.onTaskDone((w) => onWorkerAvailable(this, w));
     this.maxCapacity = options.maxThreads * options.concurrentTasksPerWorker;
+    this.prefetch = prefetchApplies(this);
     this.startingUp = true;
     this.ensureMinimumWorkers();
     this.startingUp = false;
@@ -112,6 +117,7 @@ export class ThreadPool {
   }
 
   #onResult (info: WorkerInfo, ticket: number, error: unknown, result: unknown): void {
+    promoteStaged(this, info);
     const taskInfo = info.popTask(ticket);
     this.workers.taskDone(info);
     if (taskInfo == null) {
@@ -146,6 +152,7 @@ export class ThreadPool {
   }
 
   onError (info: WorkerInfo, err: Error, onlyErrorUnfinishedTasks: boolean): void {
+    withdrawStaged(this, info);
     const taskInfos = [...info.taskInfos.values()];
     info.taskInfos.clear();
     this.removeWorker(info);
@@ -163,6 +170,7 @@ export class ThreadPool {
   }
 
   removeWorker (info: WorkerInfo): void {
+    withdrawStaged(this, info);
     info.destroy();
     this.workers.delete(info);
   }
@@ -171,6 +179,11 @@ export class ThreadPool {
     this.taskQueue.remove(taskInfo);
     const i = this.skipQueue.indexOf(taskInfo);
     if (i !== -1) this.skipQueue.splice(i, 1);
+  }
+
+  /** Tasks waiting to start, staged ones included. */
+  get queued (): number {
+    return this.taskQueue.size + this.staged;
   }
 
   pendingCapacity (): number {
