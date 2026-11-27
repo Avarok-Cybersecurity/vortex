@@ -8,7 +8,7 @@ import { cpus, loadavg } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { IMPLS, LANE1_ONLY } from './impls.mjs';
-import { WORKLOADS } from './cell.mjs';
+import { WORKLOADS } from './workloads.mjs';
 
 const LOAD_LIMIT = 15;
 const MAX_ATTEMPTS = 4;
