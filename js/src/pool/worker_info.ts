@@ -48,7 +48,7 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
     const { filename, ...options } = workerOptions;
     this.worker = new Worker(filename, options);
     this.port.on('message', (m: ToMain) => {
-      if (m.k === MSG_WAKE) this.transport.drain();
+      if (m.k === MSG_WAKE) this.transport.wake();
       else this.#results.set(m.ticket, m);
     });
   }
@@ -197,7 +197,8 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
       const entry = receiveMessageOnPort(this.port);
       if (entry === undefined) throw new Error('vortex: a completed result is missing from the port');
       const m = entry.message as ToMain;
-      if (m.k !== MSG_WAKE) this.#results.set(m.ticket, m);
+      if (m.k === MSG_WAKE) this.transport.wakeSeen();
+      else this.#results.set(m.ticket, m);
     }
   }
 

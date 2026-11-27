@@ -138,8 +138,9 @@ export class ThreadPool {
   }
 
   #onWorkerExit (info: WorkerInfo, code: number): void {
-    // Results completed before the exit are delivered first.
-    this.transport.drain();
+    // Results completed before the exit are delivered first; the worker may have died
+    // between clearing the main thread's mark and posting MSG_WAKE.
+    this.transport.wake();
     if (!this.destroying) this.onError(info, Errors.WorkerExited(code), true);
     this.#startups.delete(info);
     const waiting = this.#awaitingRecord.indexOf(info);

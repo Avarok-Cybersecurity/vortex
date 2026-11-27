@@ -1,6 +1,7 @@
 // The main thread's side of the shared region: slots, worker records, task names and
-// the completion loop. One `Atomics.waitAsync` is outstanding while tasks are in
-// flight; when it resolves, every completed task is delivered in one batch.
+// the completion loop. While tasks are in flight the core marks the main thread waiting;
+// the worker whose completion finds that mark clears it and posts MSG_WAKE, and the
+// main thread then delivers every completed task in one batch.
 import type { FilledOptions } from '../config/options';
 import { MAX_IN_FLIGHT, RECORDS_PER_THREAD, SLOT_BYTES, SPIN_CAP_US, STACK_BYTES } from '../config/tuning';
 import { Arena } from '../wasm/codec';
@@ -29,9 +30,10 @@ export class Transport {
   #lastName: { filename: string, name: string, id: number } | null = null;
   readonly #owners = new Map<number, TicketOwner>();
   readonly #i32: Int32Array;
-  readonly #seqIndex: number;
   readonly #outIndex: number;
   #armed = false;
+  /** A MSG_WAKE was read off a port while results were being taken (worker_info). */
+  #wakeSeen = false;
 
   constructor (options: FilledOptions) {
     const { maxWorkers, maxSlots } = coreLimits;
@@ -52,7 +54,6 @@ export class Transport {
     const { api: v, base, memory } = this.region;
     this.arena = new Arena(memory, u32(v.vortex_arena(base)), SLOT_BYTES);
     this.#i32 = new Int32Array(memory.buffer);
-    this.#seqIndex = u32(v.vortex_seq_addr(base)) >>> 2;
     this.#outIndex = u32(v.vortex_out(base)) >>> 2;
     this.#freeRecords = Array.from({ length: this.records }, (_, i) => this.records - 1 - i);
   }
@@ -133,26 +134,37 @@ export class Transport {
     this.v.vortex_release(this.base, ticket);
   }
 
-  /** Ensures one wake-up is pending while tickets are out. Completions found here are
-   * delivered from a microtask, never re-entrantly inside the caller. */
+  /** Ensures one wake-up is pending while tickets are out: the core marks the main
+   * thread waiting, and the completion that finds the mark posts MSG_WAKE (`wake`).
+   * Completions already pending are delivered from a microtask, never re-entrantly.
+   * Every core notify of the main thread comes with a MSG_WAKE, so the main thread
+   * does not also wait on DONE_SEQ (one wake path instead of two; see 08-node-shim
+   * 8.8 for the measurement). */
   #arm (): void {
     if (this.#armed || this.#owners.size === 0) return;
     this.#armed = true;
-    const expected = this.v.vortex_arm(this.base);
-    const r = expected < 0 ? null : Atomics.waitAsync(this.#i32, this.#seqIndex, expected | 0);
-    const wake = (): void => {
-      this.#armed = false;
-      this.drain();
-    };
-    if (r !== null && r.async) void r.value.then(wake);
-    else queueMicrotask(wake);
+    if (this.v.vortex_arm(this.base) < 0) queueMicrotask(this.#wakeTask);
+  }
+
+  readonly #wakeTask = (): void => { this.wake(); };
+
+  /** The main thread's mark was cleared (MSG_WAKE, or a worker exited and may have
+   * taken its MSG_WAKE with it): deliver, then mark again. */
+  wake (): void {
+    this.#armed = false;
+    this.drain();
+  }
+
+  /** A MSG_WAKE taken off a port during a drain; that drain wakes again when it ends. */
+  wakeSeen (): void {
+    this.#wakeSeen = true;
   }
 
   /** Delivers every completed task, then re-arms: reads every result, releases every
    * drained slot in one call, then delivers (so freed slots are reusable meanwhile). */
   drain (): void {
     const n = u32(this.v.vortex_drain(this.base));
-    if (n === 0) return this.#arm();
+    if (n === 0) return this.#rearm();
     const tickets = new Array<number>(n);
     const owners = new Array<TicketOwner | undefined>(n);
     const done = new Array<Completed | null>(n);
@@ -168,6 +180,16 @@ export class Transport {
     for (let i = 0; i < n; i++) {
       const completed = done[i];
       if (completed != null) owners[i]!.deliver(tickets[i]!, completed);
+    }
+    this.#rearm();
+  }
+
+  #rearm (): void {
+    if (this.#wakeSeen) {
+      this.#wakeSeen = false;
+      this.#armed = true;
+      queueMicrotask(this.#wakeTask);
+      return;
     }
     this.#arm();
   }
