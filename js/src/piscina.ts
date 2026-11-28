@@ -43,7 +43,8 @@ export default class Piscina<T = unknown, R = unknown> extends EventEmitterAsync
     if (options === null || typeof options !== 'object') {
       return Promise.reject(new TypeError('options must be an object'));
     }
-    const o = withNullPrototype(options);
+    // The frozen defaults are already safe to read; any other object is copied first.
+    const o = options === runDefaults ? runDefaults : withNullPrototype(options);
     const transferList = o.transferList;
     const signal = o.signal ?? null;
     const filename = o.filename ?? null;
@@ -100,7 +101,7 @@ export default class Piscina<T = unknown, R = unknown> extends EventEmitterAsync
 
   get queueSize (): number {
     const pool = this.#pool;
-    return Math.max(pool.taskQueue.size + pool.skipQueue.length - pool.pendingCapacity(), 0);
+    return Math.max(pool.queued + pool.skipQueue.length - pool.pendingCapacity(), 0);
   }
 
   get completed (): number { return this.#pool.completed; }

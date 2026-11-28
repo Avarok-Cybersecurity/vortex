@@ -34,6 +34,30 @@ impl<'a> Parking<'a> {
         self.clear(w);
     }
 
+    /// `park` that first waits at most `timeout_us`, then without limit; true if that
+    /// first wait timed out (the wake came later than `timeout_us`, or never yet).
+    pub fn park_timed(
+        &self,
+        worker: u32,
+        futex: &impl Futex,
+        timeout_us: u32,
+        has_work: impl Fn() -> bool,
+    ) -> bool {
+        let w = worker as usize;
+        let ticket = self.words[w].load(Ordering::SeqCst);
+        self.set(w);
+        fence(Ordering::SeqCst);
+        let mut timed_out = false;
+        if !has_work() {
+            timed_out = futex.wait_timeout(&self.words[w], ticket, timeout_us);
+            if timed_out && !has_work() {
+                futex.wait(&self.words[w], ticket);
+            }
+        }
+        self.clear(w);
+        timed_out
+    }
+
     /// Producer, after publishing work. Wakes one parked worker; false if none was parked.
     pub fn wake_one(&self, futex: &impl Futex) -> bool {
         fence(Ordering::SeqCst);
@@ -43,7 +67,7 @@ impl<'a> Parking<'a> {
                 let bit = m.isolate_lowest_one();
                 if mask.fetch_and(!bit, Ordering::SeqCst) & bit != 0 {
                     let w = mi * 32 + bit.trailing_zeros() as usize;
-                    self.words[w].fetch_add(1, Ordering::SeqCst);
+                    self.words[w].fetch_add(crate::futex::WAKE_STEP, Ordering::SeqCst);
                     futex.wake(&self.words[w], 1);
                     return true;
                 }
@@ -82,7 +106,7 @@ impl<'a> Parking<'a> {
         if !self.is_parked(worker) || !self.clear(w) {
             return false;
         }
-        self.words[w].fetch_add(1, Ordering::SeqCst);
+        self.words[w].fetch_add(crate::futex::WAKE_STEP, Ordering::SeqCst);
         futex.wake(&self.words[w], 1);
         true
     }
@@ -130,11 +154,19 @@ impl<'a> MainWaiter<'a> {
     }
 
     /// Worker, after `DoneSet::mark`.
-    pub fn notify(&self, seq: &AtomicU32, futex: &impl Futex) {
+    /// True if the main thread was armed and this call woke it.
+    ///
+    /// `seq` advances only here, after the swap: a completion the main thread drained
+    /// before it armed can then never leave the armed main thread waiting on a value
+    /// that already includes that completion's advance (the wake would be spent).
+    pub fn notify(&self, seq: &AtomicU32, futex: &impl Futex) -> bool {
         fence(Ordering::SeqCst);
         if self.waiting.load(Ordering::SeqCst) != 0 && self.waiting.swap(0, Ordering::SeqCst) != 0 {
+            seq.fetch_add(crate::futex::WAKE_STEP, Ordering::SeqCst);
             futex.wake(seq, 1);
+            return true;
         }
+        false
     }
 
     pub fn is_armed(&self) -> bool {

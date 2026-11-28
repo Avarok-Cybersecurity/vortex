@@ -1,5 +1,7 @@
 // Runs piscina 5.3.2's own test suite, unmodified, against a target implementation.
-// Usage: node scripts/compat.mjs <vortex|piscina> <concurrency> [test-file-substring...]
+// Usage: node scripts/compat.mjs <vortex|vortex-rust|piscina> <concurrency> [test-file-substring...]
+// `vortex` runs the default (JS) core; `vortex-rust` the same build with every pool
+// constructed with `core: 'rust'` (injected here, so the tests stay unmodified).
 // The vendored tests import '..', '../dist', '../dist/<module>' and '../package.json';
 // this script generates exactly those paths (plus a `piscina` package link for the
 // bare-specifier ESM test) so that they resolve to the chosen target.
@@ -10,15 +12,15 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const [target, concurrencyArg, ...filters] = process.argv.slice(2);
-if (!['vortex', 'piscina'].includes(target) || !concurrencyArg) {
-  throw new Error('usage: compat.mjs <vortex|piscina> <concurrency> [filters...]');
+if (!['vortex', 'vortex-rust', 'piscina'].includes(target) || !concurrencyArg) {
+  throw new Error('usage: compat.mjs <vortex|vortex-rust|piscina> <concurrency> [filters...]');
 }
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const suite = join(root, 'compat', 'piscina-5.3.2');
 const require = createRequire(join(root, 'package.json'));
 
 // piscina's `exports` hides package.json, so locate it from its main entry (dist/main.js).
-const targetDist = target === 'vortex' ? join(root, 'dist') : dirname(require.resolve('piscina'));
+const targetDist = target === 'piscina' ? dirname(require.resolve('piscina')) : join(root, 'dist');
 const targetVersion = JSON.parse(readFileSync(join(targetDist, '..', 'package.json'), 'utf8')).version;
 
 const generated = ['dist', 'node_modules', 'package.json'];
@@ -39,6 +41,26 @@ for (const mod of ['main', 'index', 'symbols', 'common', 'worker_pool']) {
 const esm = JSON.stringify(join(targetDist, 'esm-wrapper.mjs'));
 writeFileSync(join(suite, 'dist', 'esm-wrapper.mjs'),
   `export * from ${esm};\nexport { default } from ${esm};\n`);
+if (target === 'vortex-rust') injectRustCore();
+
+/** Replaces the generated entry points with ones whose class constructs every pool
+ * with `core: 'rust'`; everything else (statics, instanceof, subclasses) is the class. */
+function injectRustCore () {
+  const main = JSON.stringify(join(targetDist, 'main'));
+  writeFileSync(join(suite, 'dist', 'main.js'), `const Base = require(${main});
+const withCore = (o) => o === undefined ? { core: 'rust' } : (typeof o === 'object' && o !== null ? { ...o, core: 'rust' } : o);
+const P = new Proxy(Base, {
+  construct: (t, [o, ...rest], nt) => Reflect.construct(t, [withCore(o), ...rest], nt === P ? t : nt),
+  get: (t, k, r) => (k === 'Piscina' || k === 'default') ? P : Reflect.get(t, k, r)
+});
+module.exports = P;
+`);
+  const index = JSON.stringify(join(targetDist, 'index'));
+  writeFileSync(join(suite, 'dist', 'index.js'),
+    `const P = require('./main.js');\nmodule.exports = { ...require(${index}), Piscina: P, default: P };\nObject.defineProperty(module.exports, '__esModule', { value: true });\n`);
+  // The target's ESM wrapper imports "./main.js": a copy here imports the wrapped class.
+  writeFileSync(join(suite, 'dist', 'esm-wrapper.mjs'), readFileSync(join(targetDist, 'esm-wrapper.mjs'), 'utf8'));
+}
 
 mkdirSync(join(suite, 'node_modules'));
 symlinkSync(suite, join(suite, 'node_modules', 'piscina'), 'dir');

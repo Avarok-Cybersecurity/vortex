@@ -2,7 +2,7 @@
 // travel through shared memory; the port carries only what shared memory cannot.
 import type { MessagePort } from 'node:worker_threads';
 
-import type { RegionHandle } from './wasm/module';
+import type { RegionHandle } from './core/backend';
 
 /** Sent by a worker on its parentPort once its default handler is loaded (piscina). */
 export const READY = '_WORKER_READY';
@@ -15,7 +15,6 @@ export interface StartupMessage {
   niceIncrement: number
   region: RegionHandle
   record: number
-  stackTop: number
   arena: number
   slotBytes: number
 }
@@ -24,6 +23,8 @@ export const MSG_NAME = 0;
 export const MSG_TASK = 1;
 export const MSG_NUDGE = 2;
 export const MSG_RESULT = 3;
+export const MSG_DROP = 4;
+export const MSG_WAKE = 5;
 
 /** Main → worker: registers a (filename, name) pair under a numeric id. */
 export interface NameMessage { k: typeof MSG_NAME, id: number, filename: string, name: string }
@@ -31,8 +32,14 @@ export interface NameMessage { k: typeof MSG_NAME, id: number, filename: string,
 export interface TaskMessage { k: typeof MSG_TASK, ticket: number, task: unknown }
 /** Main → worker: new work is in the inbox of a worker that is not parked. */
 export interface NudgeMessage { k: typeof MSG_NUDGE }
+/** Main → worker: a staged task was withdrawn; forget its lane-3 argument if any. */
+export interface DropMessage { k: typeof MSG_DROP, ticket: number }
 /** Worker → main: a result or error that lane 1 cannot carry. */
 export interface ResultMessage { k: typeof MSG_RESULT, ticket: number, result: unknown, error: unknown }
 
-export type ToWorker = NameMessage | TaskMessage | NudgeMessage;
-export type ToMain = ResultMessage;
+export type ToWorker = NameMessage | TaskMessage | NudgeMessage | DropMessage;
+/** Worker → main: a completion found the main thread waiting; drain now (a port
+ * message reaches the main thread sooner than the resolution of its waitAsync). */
+export interface WakeMessage { k: typeof MSG_WAKE }
+
+export type ToMain = ResultMessage | WakeMessage;

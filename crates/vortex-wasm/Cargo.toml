@@ -4,6 +4,10 @@ description = "wasm32 shared-memory build of vortex-core with a flat FFI for the
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords = ["wasm", "thread-pool", "shared-memory", "lock-free", "nodejs"]
+categories = ["concurrency", "wasm"]
 publish.workspace = true
 
 [lib]

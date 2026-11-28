@@ -4,13 +4,14 @@ import { performance } from 'node:perf_hooks';
 import type { Transferable } from 'node:worker_threads';
 
 import type { StartupMessage } from '../protocol';
-import { MSG_RESULT, type ResultMessage, type ToWorker } from '../protocol';
+import { MSG_RESULT, MSG_WAKE, type ResultMessage, type ToWorker } from '../protocol';
 import { Errors } from '../errors';
+import { SPIN_CALIBRATION_MS, SPIN_PROBE_ITERATIONS } from '../config/tuning';
 import { isMovable } from '../common';
 import { kTransferable, kValue } from '../symbols';
 import { Arena, LANE_ARENA } from '../wasm/codec';
-import { EMPTY, u32, type VortexExports } from '../wasm/exports';
-import { instantiate } from '../wasm/module';
+import { type CoreApi, EMPTY, FINISH_MAIN_WOKEN, INELIGIBLE, halves, u32 } from '../core/api';
+import { attachRegion } from '../core/backend';
 import { getHandler } from './handler';
 import { WorkerPort } from './port';
 
@@ -23,7 +24,7 @@ async function drainStdio (): Promise<void> {
 }
 
 export class WorkerRuntime {
-  readonly #v: VortexExports;
+  readonly #v: CoreApi;
   readonly #base: number;
   readonly #record: number;
   readonly #arena: Arena;
@@ -33,19 +34,36 @@ export class WorkerRuntime {
   #inFlight = 0;
   #pumping = false;
   #armed = false;
+  /** Idle-spin iterations per µs on this thread, calibrated once (blocking mode). */
+  readonly #spinsPerUs: number;
+  /** Non-blocking mode: the next task waits for a turn of the event loop (see #next). */
+  #turnPending = false;
 
   /** `blocking`: idle waits block the thread (`atomics: 'sync'`). */
   constructor (msg: StartupMessage, readonly blocking: boolean) {
-    const { module, memory, base, epochMs } = msg.region;
-    this.#v = instantiate(module, memory, epochMs);
-    this.#v.__stack_pointer.value = msg.stackTop;
+    const { memory, base } = msg.region;
+    this.#v = attachRegion(msg.region, msg.record);
     this.#base = base;
     this.#record = msg.record;
     this.#arena = new Arena(memory, msg.arena, msg.slotBytes);
     this.#port = new WorkerPort(msg.port);
     this.#i32 = new Int32Array(memory.buffer);
     this.#parkIndex = u32(this.#v.vortex_park_word(base, msg.record)) >>> 2;
+    this.#spinsPerUs = blocking ? this.#calibrateSpin() : 0;
     msg.port.on('message', (m: ToWorker) => { if (this.#port.absorb(m)) this.pump(); });
+  }
+
+  /** After a task: blocking mode goes on at once (piscina's atomics loop does too). Without
+   * blocking, piscina starts each task from a port message, so timers that came due during
+   * the task usually run first. Here the next task starts from an immediate queued by an immediate:
+   * one queued during the check phase runs on the next iteration, after its timers phase. */
+  #next (): void {
+    if (this.blocking) {
+      this.pump();
+    } else if (!this.#turnPending) {
+      this.#turnPending = true;
+      setImmediate(() => setImmediate(() => { this.#turnPending = false; this.pump(); }));
+    }
   }
 
   /** Starts every task in the inbox, then waits for more if nothing is in flight. */
@@ -54,11 +72,15 @@ export class WorkerRuntime {
     this.#pumping = true;
     try {
       for (;;) {
-        let t: number;
-        while ((t = u32(this.#v.vortex_next(this.#base, this.#record))) !== EMPTY) this.#start(t);
+        for (;;) {
+          // A staged task waits until nothing is in flight (piscina starts it then).
+          const t = u32(this.#v.vortex_next(this.#base, this.#record, this.#inFlight > 0 ? 1 : 0));
+          if (t === EMPTY || t === INELIGIBLE) break;
+          this.#start(t);
+        }
         if (this.#inFlight > 0) return;
         if (this.blocking) {
-          this.#v.vortex_idle_wait_assigned(this.#base, this.#record);
+          this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spinsPerUs);
           continue;
         }
         if (this.#armWait()) return;
@@ -66,6 +88,21 @@ export class WorkerRuntime {
     } finally {
       this.#pumping = false;
     }
+  }
+
+  /** Times the idle spin's check, so spin budgets can be counted in iterations. Probes
+   * for `SPIN_CALIBRATION_MS` and keeps the fastest rate: the engine optimizes the core
+   * during that window (the wasm core runs 2-3x faster once tiered up). */
+  #calibrateSpin (): number {
+    const end = performance.now() + SPIN_CALIBRATION_MS;
+    let best = 0;
+    for (let now = performance.now(); now < end;) {
+      this.#v.vortex_spin_probe(this.#base, this.#record, SPIN_PROBE_ITERATIONS);
+      const after = performance.now();
+      best = Math.max(best, SPIN_PROBE_ITERATIONS / Math.max((after - now) * 1000, 1));
+      now = after;
+    }
+    return Math.max(1, Math.round(best));
   }
 
   /** Arms one `Atomics.waitAsync` on this worker's futex word; false if work is present. */
@@ -115,7 +152,7 @@ export class WorkerRuntime {
     this.#inFlight--;
     try {
       this.#respond(ticket, result, error, transfer, (performance.now() - start) * 1000);
-      this.pump();
+      this.#next();
     } catch (err) {
       queueMicrotask(() => { throw err; });
     }
@@ -127,6 +164,8 @@ export class WorkerRuntime {
       this.#port.port.postMessage(message, transfer);
       this.#arena.writePortLane(ticket, 0);
     }
-    this.#v.vortex_finish_assigned(this.#base, this.#record, ticket, runUs);
+    const [lo, hi] = halves(runUs);
+    const finished = u32(this.#v.vortex_finish_assigned(this.#base, this.#record, ticket, lo, hi));
+    if (finished === FINISH_MAIN_WOKEN) this.#port.port.postMessage({ k: MSG_WAKE });
   }
 }

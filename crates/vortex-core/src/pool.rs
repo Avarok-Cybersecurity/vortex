@@ -14,6 +14,15 @@ use crate::slot::{CancelOutcome, SlotTable, State, Ticket};
 pub use crate::pool_stats::HistId;
 use crate::sync::{AtomicU32, AtomicU64, Ordering};
 
+/// What a worker's completion did (see `Core::complete`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Completion {
+    /// The task was written off: drop the result.
+    WrittenOff,
+    /// Published. `main_woken`: the main thread was waiting and this woke it.
+    Delivered { main_woken: bool },
+}
+
 pub struct Core<'a> {
     pub layout: Layout,
     pub slots: SlotTable<'a>,
@@ -144,14 +153,16 @@ impl<'a> Core<'a> {
     }
 
     /// Main thread, after a worker's `'exit'`: reports every slot it owned (`Running`:
-    /// lost; `Done`: result complete but not yet delivered), forgets its parked bit,
+    /// lost; `Done`: result complete but not yet delivered; `Staged`: never claimed), forgets its parked bit,
     /// empties its inbox, and passes any queued work to another parked worker.
     pub fn recover(&self, worker: u32, futex: &impl Futex, mut f: impl FnMut(Ticket, State)) {
         self.parking.forget(worker);
         self.inboxes.reset(worker);
         for slot in 0..self.slots.len() as u16 {
             let w = self.slots.word(slot);
-            if w.worker() == worker && matches!(w.state(), State::Running | State::Done) {
+            if w.worker() == worker
+                && matches!(w.state(), State::Running | State::Done | State::Staged)
+            {
                 f(Ticket::new(slot, w.generation()), w.state());
             }
         }
@@ -183,7 +194,7 @@ impl<'a> Core<'a> {
     /// the pool histogram and the worker's own. False: the task was written off (see
     /// `SlotTable::complete`); nothing is recorded and the result must be dropped.
     pub fn finish(&self, worker: u32, ticket: Ticket, run_us: u64, futex: &impl Futex) -> bool {
-        let accepted = self.complete(worker, ticket, run_us, futex);
+        let accepted = self.complete(worker, ticket, run_us, futex) != Completion::WrittenOff;
         if accepted {
             self.histogram(HistId::RunTime).record(run_us);
         }
@@ -197,15 +208,15 @@ impl<'a> Core<'a> {
         ticket: Ticket,
         run_us: u64,
         futex: &impl Futex,
-    ) -> bool {
+    ) -> Completion {
         if !self.slots.complete(ticket, worker) {
-            return false;
+            return Completion::WrittenOff;
         }
         if self.layout.config.worker_histograms {
             self.histogram(HistId::Worker(worker)).record(run_us);
         }
         self.done.mark(ticket.slot());
-        self.main_waiter.notify(self.done.seq(), futex);
-        true
+        let main_woken = self.main_waiter.notify(self.done.seq(), futex);
+        Completion::Delivered { main_woken }
     }
 }

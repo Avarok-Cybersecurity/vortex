@@ -1,0 +1,13 @@
+vortex is an independent implementation of the public interface of piscina 5.3.2
+(https://github.com/piscinajs/piscina), licensed MIT OR Apache-2.0.
+
+The TypeScript shim under js/src/ reimplements piscina's interface and adapts parts of
+its scheduling, admission, queue, abort and histogram logic, its error messages and its
+option validation. compat/piscina-5.3.2/ vendors piscina's test suite unmodified, with
+piscina's licence beside it. The ring buffer and fixed queue follow the design of
+Node.js lib/internal/fixed_queue.js. THIRD-PARTY-NOTICES.md carries the full notices
+and licence texts for both.
+
+THIRD-PARTY-NOTICES.md lists no third-party material in the Rust crates under crates/.
+
+The vortex mark under assets/ is original to this project.

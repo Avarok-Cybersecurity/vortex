@@ -4,14 +4,14 @@ import assert from 'node:assert';
 import { Worker, receiveMessageOnPort, type MessagePort, type WorkerOptions } from 'node:worker_threads';
 
 import { Errors } from '../errors';
-import { MSG_NAME, MSG_NUDGE, MSG_TASK, type ResultMessage, type StartupMessage, type ToMain } from '../protocol';
+import { MSG_DROP, MSG_NAME, MSG_NUDGE, MSG_TASK, MSG_WAKE, type ResultMessage, type StartupMessage, type ToMain } from '../protocol';
 import type { TaskInfo } from '../queue/task_info';
 import { kWorkerData } from '../symbols';
 import { LANE_ARENA } from '../wasm/codec';
-import { histWorker } from '../wasm/exports';
+import { histWorker } from '../core/api';
 import { summarize, type PiscinaHistogramSummary } from './histogram';
 import { AsynchronouslyCreatedResource } from './resource';
-import type { TicketOwner, Transport } from './transport';
+import type { Completed, TicketOwner, Transport } from './transport';
 
 export interface PiscinaWorker {
   id: number
@@ -28,6 +28,8 @@ export type TaskResultHandler = (worker: WorkerInfo, ticket: number, error: unkn
 export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketOwner {
   readonly worker: Worker;
   readonly taskInfos = new Map<number, TaskInfo>();
+  /** Tasks queued in this worker's inbox behind its current one (see prefetch.ts). */
+  readonly staged: TaskInfo[] = [];
   idleTimeout: NodeJS.Timeout | null = null;
   terminating = false;
   destroyed = false;
@@ -45,7 +47,10 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
     super();
     const { filename, ...options } = workerOptions;
     this.worker = new Worker(filename, options);
-    this.port.on('message', (m: ToMain) => { this.#results.set(m.ticket, m); });
+    this.port.on('message', (m: ToMain) => {
+      if (m.k === MSG_WAKE) this.transport.wake();
+      else this.#results.set(m.ticket, m);
+    });
   }
 
   get id (): number { return this.worker.threadId; }
@@ -56,9 +61,9 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
   onPortClose (handler: () => void): void { this.port.on('close', handler); }
 
   /** Sends the startup message once a record is available for this worker. */
-  start (record: number, msg: Omit<StartupMessage, 'record' | 'stackTop'>): void {
+  start (record: number, msg: Omit<StartupMessage, 'record'>): void {
     this.record = record;
-    const startup: StartupMessage = { ...msg, record, stackTop: this.transport.stackTop(record) };
+    const startup: StartupMessage = { ...msg, record };
     this.worker.postMessage(startup, [msg.port]);
   }
 
@@ -93,6 +98,60 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
 
   /** Writes the task into its reserved slot and hands it to this worker. */
   postTask (taskInfo: TaskInfo, ticket: number): void {
+    if (!this.#write(taskInfo, ticket, taskInfo.releaseTask())) return;
+    const busy = this.taskInfos.size > 0;
+    if (this.idleTimeout !== null) queueMicrotask(() => this.clearIdleTimeout());
+    taskInfo.workerInfo = this;
+    taskInfo.ticket = ticket;
+    this.taskInfos.set(ticket, taskInfo);
+    this.ref();
+    this.transport.assign(ticket, this.record!, this);
+    // A worker with tasks in flight is not parked: it learns of new work by message.
+    if (busy) this.port.postMessage({ k: MSG_NUDGE });
+  }
+
+  /** Writes the task into its reserved slot and queues it behind the current task. The
+   * argument stays on the task until it starts, so a withdrawn task can be placed again.
+   * False: it could not be written and has been rejected. */
+  stageTask (taskInfo: TaskInfo, ticket: number): boolean {
+    if (!this.#write(taskInfo, ticket, taskInfo.task)) return false;
+    taskInfo.ticket = ticket;
+    this.staged.push(taskInfo);
+    this.transport.stage(ticket, this.record!, this);
+    return true;
+  }
+
+  /** The oldest staged task starts next on this worker: it becomes one of its tasks. */
+  promoteStaged (): TaskInfo | null {
+    const taskInfo = this.staged.shift();
+    if (taskInfo === undefined) return null;
+    taskInfo.releaseTask();
+    taskInfo.workerInfo = this;
+    this.taskInfos.set(taskInfo.ticket, taskInfo);
+    return taskInfo;
+  }
+
+  /** Takes back every staged task the worker has not claimed, newest first; a task it
+   * already claimed becomes one of its tasks. */
+  withdrawStaged (): TaskInfo[] {
+    const withdrawn: TaskInfo[] = [];
+    while (this.staged.length > 0) {
+      const taskInfo = this.staged.pop()!;
+      if (this.transport.unstage(taskInfo.ticket, this.record!)) {
+        this.port.postMessage({ k: MSG_DROP, ticket: taskInfo.ticket });
+        taskInfo.ticket = -1;
+        withdrawn.push(taskInfo);
+      } else {
+        taskInfo.releaseTask();
+        taskInfo.workerInfo = this;
+        this.taskInfos.set(taskInfo.ticket, taskInfo);
+      }
+    }
+    return withdrawn;
+  }
+
+  /** False when the task could not be written (it has been rejected, the slot freed). */
+  #write (taskInfo: TaskInfo, ticket: number, task: unknown): boolean {
     assert(!this.terminating && !this.destroyed);
     assert(this.record !== null, 'a worker receives tasks only once it has a record');
     const t = this.transport;
@@ -102,7 +161,6 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
         this.port.postMessage({ k: MSG_NAME, id: nameId, filename: taskInfo.filename, name: taskInfo.name });
         this.#names.add(nameId);
       }
-      const task = taskInfo.releaseTask();
       const transfer = taskInfo.transferList ?? [];
       if (transfer.length > 0 || !t.arena.write(ticket, task, nameId)) {
         this.port.postMessage({ k: MSG_TASK, ticket, task }, transfer);
@@ -112,34 +170,20 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
       // Unserializable argument or invalid transfer list (piscina rejects the task).
       t.release(ticket);
       taskInfo.done(err as Error);
-      return;
+      return false;
     }
-    const busy = this.taskInfos.size > 0;
-    queueMicrotask(() => this.clearIdleTimeout());
-    taskInfo.workerInfo = this;
-    taskInfo.ticket = ticket;
-    this.taskInfos.set(ticket, taskInfo);
-    this.ref();
-    t.assign(ticket, this.record, this);
-    // A worker with tasks in flight is not parked: it learns of new work by message.
-    if (busy) this.port.postMessage({ k: MSG_NUDGE });
+    return true;
   }
 
-  complete (ticket: number): void {
+  read (ticket: number): Completed | null {
+    if (this.destroyed) return null;
     const arena = this.transport.arena;
-    if (this.destroyed) {
-      this.transport.release(ticket);
-      return;
-    }
-    let error: unknown = null;
-    let result: unknown;
-    if (arena.lane(ticket) === LANE_ARENA) {
-      result = arena.read(ticket);
-    } else {
-      ({ error, result } = this.#takeResult(ticket));
-    }
-    this.transport.release(ticket);
-    this.onResult(this, ticket, error, result);
+    if (arena.lane(ticket) === LANE_ARENA) return { error: null, result: arena.read(ticket) };
+    return this.#takeResult(ticket);
+  }
+
+  deliver (ticket: number, completed: Completed): void {
+    this.onResult(this, ticket, completed.error, completed.result);
     if (this.taskInfos.size === 0) this.unref();
   }
 
@@ -153,7 +197,8 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
       const entry = receiveMessageOnPort(this.port);
       if (entry === undefined) throw new Error('vortex: a completed result is missing from the port');
       const m = entry.message as ToMain;
-      this.#results.set(m.ticket, m);
+      if (m.k === MSG_WAKE) this.transport.wakeSeen();
+      else this.#results.set(m.ticket, m);
     }
   }
 
@@ -178,9 +223,13 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
     return summarize(this.transport.v, this.transport.base, histWorker(this.record));
   }
 
+  #interface: PiscinaWorker | null = null;
+
+  /** The balancer's view of this worker: live getters, built once per worker. */
   get interface (): PiscinaWorker {
+    if (this.#interface !== null) return this.#interface;
     const worker = this;
-    return {
+    this.#interface = {
       get id () { return worker.worker.threadId; },
       get currentUsage () { return worker.currentUsage(); },
       get isRunningAbortableTask () { return worker.isRunningAbortableTask(); },
@@ -189,5 +238,6 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
       get destroyed () { return worker.destroyed; },
       [kWorkerData]: worker
     };
+    return this.#interface;
   }
 }

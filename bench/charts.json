@@ -1,0 +1,10 @@
+{
+  "inputs": ["bench/results/cores-t4.jsonl", "bench/results/cores-t8.jsonl"],
+  "series": [
+    { "impl": "vortex@ce:js", "label": "vortex, JS core (default)" },
+    { "impl": "vortex@ce:rust", "label": "vortex, Rust/wasm core" },
+    { "impl": "piscina", "label": "piscina 5.3.2" },
+    { "impl": "tinypool", "label": "tinypool 2.2.0" },
+    { "impl": "workerpool", "label": "workerpool 10.0.3" }
+  ]
+}

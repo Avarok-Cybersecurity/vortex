@@ -1,7 +1,7 @@
 // Histogram summaries in piscina's shape (milliseconds), computed by the core over
 // microsecond samples. An empty histogram reads like an empty Node.js
 // RecordableHistogram, which piscina exposes directly.
-import { HIST_RUN, HIST_WAIT, type StatsExports } from '../wasm/exports';
+import { HIST_RUN, HIST_WAIT, halves, type StatsOps } from '../core/api';
 
 export interface PiscinaHistogramSummary {
   average: number, mean: number, stddev: number, min: number, max: number
@@ -26,7 +26,7 @@ const PERCENTILES = [
   ['p99', 99], ['p99_9', 99.9], ['p99_99', 99.99], ['p99_999', 99.999]
 ] as const;
 
-export function summarize (v: StatsExports, base: number, id: number): PiscinaHistogramSummary {
+export function summarize (v: StatsOps, base: number, id: number): PiscinaHistogramSummary {
   const empty = v.vortex_hist_count(base, id) === 0;
   const mean = empty ? NaN : v.vortex_hist_mean(base, id);
   const stddev = empty ? NaN : Math.sqrt(v.vortex_hist_variance(base, id));
@@ -50,14 +50,14 @@ export function toHistogramIntegerNano (milliseconds: number): number {
 
 /** Pool-wide run and wait time (piscina's PiscinaHistogramHandler). */
 export class PiscinaHistogramHandler {
-  constructor (private readonly v: StatsExports, private readonly base: number) {}
+  constructor (private readonly v: StatsOps, private readonly base: number) {}
 
   get runTimeSummary (): PiscinaHistogramSummary { return summarize(this.v, this.base, HIST_RUN); }
   get waitTimeSummary (): PiscinaHistogramSummary { return summarize(this.v, this.base, HIST_WAIT); }
   get runTimeCount (): number { return this.v.vortex_hist_count(this.base, HIST_RUN); }
 
-  recordRunTime (ms: number): void { this.v.vortex_hist_record(this.base, HIST_RUN, toHistogramIntegerNano(ms)); }
-  recordWaitTime (ms: number): void { this.v.vortex_hist_record(this.base, HIST_WAIT, toHistogramIntegerNano(ms)); }
+  recordRunTime (ms: number): void { this.v.vortex_hist_record(this.base, HIST_RUN, ...halves(toHistogramIntegerNano(ms))); }
+  recordWaitTime (ms: number): void { this.v.vortex_hist_record(this.base, HIST_WAIT, ...halves(toHistogramIntegerNano(ms))); }
   resetRunTime (): void { this.v.vortex_hist_reset(this.base, HIST_RUN); }
   resetWaitTime (): void { this.v.vortex_hist_reset(this.base, HIST_WAIT); }
 }

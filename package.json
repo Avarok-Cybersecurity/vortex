@@ -1,7 +1,33 @@
 {
   "name": "@avarok/vortex",
   "version": "0.1.0",
-  "description": "A drop-in replacement for piscina with a lock-free Rust/WebAssembly core",
+  "description": "Drop-in replacement for piscina 5.3.2: a Node.js worker thread pool with a lock-free shared-memory core, in plain JS (default) or Rust/WebAssembly",
+  "keywords": [
+    "piscina",
+    "worker-threads",
+    "thread-pool",
+    "worker-pool",
+    "workers",
+    "nodejs",
+    "multithreading",
+    "parallelism",
+    "shared-memory",
+    "sharedarraybuffer",
+    "atomics",
+    "lock-free",
+    "webassembly",
+    "wasm",
+    "rust"
+  ],
+  "homepage": "https://github.com/Avarok-Cybersecurity/vortex#readme",
+  "bugs": {
+    "url": "https://github.com/Avarok-Cybersecurity/vortex/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Avarok-Cybersecurity/vortex.git"
+  },
+  "author": "Avarok Cybersecurity",
   "private": true,
   "license": "MIT OR Apache-2.0",
   "main": "./dist/main.js",
@@ -29,16 +55,19 @@
     "build": "npm run build:wasm && npm run build:js",
     "typecheck": "tsc -p js/tsconfig.json --noEmit",
     "compat:vortex": "node scripts/compat.mjs vortex",
+    "compat:vortex-rust": "node scripts/compat.mjs vortex-rust",
     "compat:piscina": "node scripts/compat.mjs piscina",
-    "test:js": "node --test --test-concurrency=4 'js/test/*.test.mjs'"
+    "test:js": "node --test --test-concurrency=4 js/test/*.test.mjs"
   },
   "devDependencies": {
     "@types/concat-stream": "2.0.3",
     "@types/node": "22.19.1",
     "concat-stream": "2.0.0",
     "piscina": "5.3.2",
+    "tinypool": "2.2.0",
     "tsx": "4.20.6",
-    "typescript": "5.8.3"
+    "typescript": "5.8.3",
+    "workerpool": "10.0.3"
   },
   "optionalDependencies": {
     "@napi-rs/nice": "1.1.1"

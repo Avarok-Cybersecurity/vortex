@@ -24,4 +24,5 @@ pub mod pool_idle;
 pub mod pool_push;
 pub mod pool_stats;
 pub mod slot;
+pub mod slot_stage;
 pub mod sync;

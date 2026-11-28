@@ -17,8 +17,10 @@ import { AsynchronouslyCreatedResourcePool } from './resource';
 import { Transport } from './transport';
 import { WorkerInfo } from './worker_info';
 import { onWorkerAvailable } from './admission';
+import { prefetchApplies, promoteStaged, withdrawStaged } from './prefetch';
 
 const WORKER_ENTRY = resolve(__dirname, '..', 'worker.js');
+const RESOLVED = Promise.resolve();
 
 export class ThreadPool {
   readonly workers: AsynchronouslyCreatedResourcePool<WorkerInfo>;
@@ -29,8 +31,11 @@ export class ThreadPool {
   readonly maxCapacity: number;
   readonly start = performance.now();
   readonly #awaitingRecord: WorkerInfo[] = [];
-  readonly #startups = new Map<WorkerInfo, Omit<StartupMessage, 'record' | 'stackTop'>>();
+  readonly #startups = new Map<WorkerInfo, Omit<StartupMessage, 'record'>>();
   skipQueue: TaskInfo[] = [];
+  readonly prefetch: boolean;
+  /** Tasks staged in workers' inboxes; still queued for piscina's accounting. */
+  staged = 0;
   completed = 0;
   needsDrain = false;
   startingUp = false;
@@ -49,6 +54,7 @@ export class ThreadPool {
     this.workers = new AsynchronouslyCreatedResourcePool<WorkerInfo>(options.concurrentTasksPerWorker);
     this.workers.onTaskDone((w) => onWorkerAvailable(this, w));
     this.maxCapacity = options.maxThreads * options.concurrentTasksPerWorker;
+    this.prefetch = prefetchApplies(this);
     this.startingUp = true;
     this.ensureMinimumWorkers();
     this.startingUp = false;
@@ -72,13 +78,13 @@ export class ThreadPool {
       workerData: o.workerData,
       trackUnmanagedFds: o.trackUnmanagedFds
     }, port1, this.transport, o.workerHistogram, (w, ticket, error, result) => this.#onResult(w, ticket, error, result));
-    const startup: Omit<StartupMessage, 'record' | 'stackTop'> = {
+    const startup: Omit<StartupMessage, 'record'> = {
       filename: o.filename,
       name: o.name,
       port: port2,
       atomics: o.atomics,
       niceIncrement: o.niceIncrement,
-      region: { module: this.transport.region.module, memory: this.transport.region.memory, base: this.transport.base, epochMs: this.transport.region.epochMs },
+      region: this.transport.handle,
       arena: this.transport.arena.offset,
       slotBytes: this.transport.arena.slotBytes
     };
@@ -112,6 +118,7 @@ export class ThreadPool {
   }
 
   #onResult (info: WorkerInfo, ticket: number, error: unknown, result: unknown): void {
+    promoteStaged(this, info);
     const taskInfo = info.popTask(ticket);
     this.workers.taskDone(info);
     if (taskInfo == null) {
@@ -131,8 +138,9 @@ export class ThreadPool {
   }
 
   #onWorkerExit (info: WorkerInfo, code: number): void {
-    // Results completed before the exit are delivered first.
-    this.transport.drain();
+    // Results completed before the exit are delivered first; the worker may have died
+    // between clearing the main thread's mark and posting MSG_WAKE.
+    this.transport.wake();
     if (!this.destroying) this.onError(info, Errors.WorkerExited(code), true);
     this.#startups.delete(info);
     const waiting = this.#awaitingRecord.indexOf(info);
@@ -146,6 +154,7 @@ export class ThreadPool {
   }
 
   onError (info: WorkerInfo, err: Error, onlyErrorUnfinishedTasks: boolean): void {
+    withdrawStaged(this, info);
     const taskInfos = [...info.taskInfos.values()];
     info.taskInfos.clear();
     this.removeWorker(info);
@@ -163,6 +172,7 @@ export class ThreadPool {
   }
 
   removeWorker (info: WorkerInfo): void {
+    withdrawStaged(this, info);
     info.destroy();
     this.workers.delete(info);
   }
@@ -173,8 +183,21 @@ export class ThreadPool {
     if (i !== -1) this.skipQueue.splice(i, 1);
   }
 
+  /** Tasks waiting to start, staged ones included. */
+  get queued (): number {
+    return this.taskQueue.size + this.staged;
+  }
+
   pendingCapacity (): number {
     return this.workers.pendingItems.size * this.options.concurrentTasksPerWorker;
+  }
+
+  readonly #maybeDrain = (): void => { this.maybeDrain(); };
+
+  /** maybeDrain from a microtask. Node's queueMicrotask allocates an AsyncResource per
+   * call; a resolved promise's job runs on the same queue in the same order. */
+  scheduleMaybeDrain (): void {
+    void RESOLVED.then(this.#maybeDrain);
   }
 
   maybeDrain (): void {

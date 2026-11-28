@@ -4,9 +4,20 @@
 mod support;
 
 use support::{BlockingFutex, Region, config};
+use vortex_core::dispatch::Pop;
 use vortex_core::layout::Config;
 use vortex_core::pool::HistId;
-use vortex_core::slot::State;
+use vortex_core::pool::{Completion, Core};
+use vortex_core::slot::{State, Ticket};
+
+/// An idle worker's next task (it never sees `Ineligible`).
+fn next(core: &Core<'_>, worker: u32) -> Option<Ticket> {
+    match core.next_assigned(worker, false) {
+        Pop::Claimed(t) => Some(t),
+        Pop::Empty => None,
+        Pop::Ineligible => panic!("an idle worker is never ineligible"),
+    }
+}
 
 fn with_worker_histograms(slots: u32, workers: u32) -> Config {
     Config {
@@ -24,10 +35,10 @@ fn an_assigned_task_reaches_only_its_worker_and_completes() {
     let t = core.reserve().unwrap();
     core.assign(t, 1, 0, &f);
     assert_eq!(core.slots.word(t.slot()).state(), State::Running);
-    assert_eq!(core.next_assigned(0), None);
-    assert_eq!(core.next_assigned(1), Some(t));
-    assert_eq!(core.next_assigned(1), None);
-    assert!(core.finish_assigned(1, t, 9, &f));
+    assert_eq!(next(&core, 0), None);
+    assert_eq!(next(&core, 1), Some(t));
+    assert_eq!(next(&core, 1), None);
+    assert_ne!(core.finish_assigned(1, t, 9, &f), Completion::WrittenOff);
     let mut got = vec![];
     core.drain(|x| got.push(x));
     assert_eq!(got, vec![t]);
@@ -52,7 +63,7 @@ fn tasks_arrive_in_assignment_order() {
             t
         })
         .collect();
-    let got: Vec<_> = std::iter::from_fn(|| core.next_assigned(0)).collect();
+    let got: Vec<_> = std::iter::from_fn(|| next(&core, 0)).collect();
     assert_eq!(got, sent);
 }
 
@@ -64,15 +75,16 @@ fn a_written_off_task_cannot_be_finished_after_its_slot_is_reused() {
     let f = BlockingFutex::new();
     let old = core.reserve().unwrap();
     core.assign(old, 0, 0, &f);
-    assert_eq!(core.next_assigned(0), Some(old));
+    assert_eq!(next(&core, 0), Some(old));
     let mut lost = vec![];
     core.recover(0, &f, |t, s| lost.push((t, s)));
     assert_eq!(lost, vec![(old, State::Running)]);
     core.release(old);
     let new = core.reserve().unwrap();
     core.assign(new, 1, 0, &f);
-    assert!(
-        !core.finish_assigned(0, old, 1, &f),
+    assert_eq!(
+        core.finish_assigned(0, old, 1, &f),
+        Completion::WrittenOff,
         "stale ticket must be refused"
     );
     assert_eq!(core.slots.word(new.slot()).state(), State::Running);
@@ -88,7 +100,7 @@ fn recovery_empties_the_dead_workers_inbox() {
     core.assign(t, 0, 0, &f);
     core.recover(0, &f, |_, _| {});
     assert!(!core.inboxes.has_work(0));
-    assert_eq!(core.next_assigned(0), None);
+    assert_eq!(next(&core, 0), None);
 }
 
 #[test]
@@ -103,4 +115,28 @@ fn a_waiting_worker_with_work_present_does_not_wait() {
     core.assign(t, 0, 0, &f);
     assert_eq!(core.prepare_wait_assigned(0), None);
     assert!(!core.parking.is_parked(0));
+}
+
+#[test]
+fn a_completion_reports_whether_it_woke_a_waiting_main_thread() {
+    let region = Region::new(config(2, 1));
+    let core = region.core();
+    core.init();
+    let f = BlockingFutex::new();
+    let a = core.reserve().unwrap();
+    core.assign(a, 0, 0, &f);
+    assert_eq!(next(&core, 0), Some(a));
+    assert_eq!(
+        core.finish_assigned(0, a, 1, &f),
+        Completion::Delivered { main_woken: false }
+    );
+    core.drain(|t| core.release(t));
+    let b = core.reserve().unwrap();
+    core.assign(b, 0, 0, &f);
+    assert!(core.arm_main_wait().is_some());
+    assert_eq!(next(&core, 0), Some(b));
+    assert_eq!(
+        core.finish_assigned(0, b, 1, &f),
+        Completion::Delivered { main_woken: true }
+    );
 }

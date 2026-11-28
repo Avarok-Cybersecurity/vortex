@@ -49,6 +49,16 @@ impl<'a> Inboxes<'a> {
         Some(ticket)
     }
 
+    /// The owning worker: the oldest ticket, left in place.
+    pub fn peek(&self, worker: u32) -> Option<Ticket> {
+        let w = worker as usize;
+        let head = self.heads[w].load(Ordering::Relaxed);
+        if head == self.tails[w].load(Ordering::SeqCst) {
+            return None;
+        }
+        Some(Ticket(self.cell(worker, head).load(Ordering::Relaxed)))
+    }
+
     pub fn has_work(&self, worker: u32) -> bool {
         let w = worker as usize;
         self.heads[w].load(Ordering::SeqCst) != self.tails[w].load(Ordering::SeqCst)

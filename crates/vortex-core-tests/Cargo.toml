@@ -4,6 +4,10 @@ description = "Concurrency models, property tests and stress tests for vortex-co
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords = ["loom", "thread-pool", "lock-free", "concurrency", "testing"]
+categories = ["concurrency", "development-tools::testing"]
 publish.workspace = true
 
 [dependencies]
