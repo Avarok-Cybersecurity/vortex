@@ -1,0 +1,82 @@
+# GeoHarness builds, audits, gates and deploys vortex.avarok.net with this file
+# (see .github/workflows/site.yml and https://github.com/Avarok-Cybersecurity/geoharness/blob/main/docs/config.md).
+# It sits at the repository root because the pages are generated from README.md and docs/, and
+# [content] sources may only name files inside the site directory.
+
+[site]
+origin = "https://vortex.avarok.net"
+name = "vortex"
+language = "en"
+
+# vortex is written by Thomas Braun and published by Avarok. The person's @id is the one
+# thomaspbraun.com declares (https://thomaspbraun.com/#person), so both sites name one entity.
+[identity]
+kind = "person"
+name = "Thomas Braun"
+url = "https://thomaspbraun.com"
+sameAs = ["https://github.com/tbraun96"]
+organization = { name = "Avarok", url = "https://avarok.net" }
+
+# An open-source library's documentation is meant to be found, quoted and learned, as on
+# geo.avarok.net and thomaspbraun.com: search, answers and training are all allowed.
+[contentSignal]
+search = true
+aiInput = true
+aiTrain = true
+
+[[bots]]
+group = "search"
+tokens = ["Googlebot", "Bingbot", "OAI-SearchBot", "Claude-SearchBot", "PerplexityBot"]
+allow = ["/"]
+
+[[bots]]
+group = "user"
+tokens = ["ChatGPT-User", "Claude-User", "Perplexity-User"]
+allow = ["/"]
+
+[[bots]]
+group = "training"
+tokens = ["GPTBot", "ClaudeBot", "Google-Extended", "Applebot-Extended", "CCBot"]
+allow = ["/"]
+
+[[bots]]
+group = "other"
+tokens = ["*"]
+allow = ["/"]
+
+# site/dist is gitignored, so each page is dated by the markdown it is generated from. site/build.mjs
+# reads this table too: it fails when a page has no entry, and prints the same date on the page.
+[content]
+mainSelector = "main"
+
+[content.sources]
+"/" = ["README.md"]
+"/docs/" = ["docs/*.md", "docs/design/*.md"]
+"/docs/compat/" = ["docs/COMPAT.md"]
+"/docs/design/" = ["docs/DESIGN.md"]
+"/docs/design/01-interface/" = ["docs/design/01-interface.md"]
+"/docs/design/02-architecture/" = ["docs/design/02-architecture.md"]
+"/docs/design/03-speed/" = ["docs/design/03-speed.md"]
+"/docs/design/04-proof/" = ["docs/design/04-proof.md"]
+"/docs/design/05-plan/" = ["docs/design/05-plan.md"]
+"/docs/design/06-piscina-profile/" = ["docs/design/06-piscina-profile.md"]
+"/docs/design/07-core/" = ["docs/design/07-core.md"]
+"/docs/design/08-node-shim/" = ["docs/design/08-node-shim.md"]
+"/docs/design/09-bench/" = ["docs/design/09-bench.md"]
+"/docs/design/10-core-spec/" = ["docs/design/10-core-spec.md"]
+
+# Cloudflare injects the Web Analytics beacon on avarok.net; admit it in the CSP instead of failing
+# on it (the choice geo.avarok.net makes on the same zone).
+[analytics]
+cloudflareWebAnalytics = true
+
+[llms]
+summary = "vortex (@avarok/vortex) is a drop-in replacement for piscina 5.3.2: a Node.js worker thread pool with a lock-free shared-memory core in plain JS (the default) or Rust compiled to WebAssembly."
+
+[[llms.sections]]
+title = "Project"
+routes = ["/"]
+
+[[llms.sections]]
+title = "Docs"
+routes = ["/docs/", "/docs/compat/", "/docs/design/", "/docs/design/**"]

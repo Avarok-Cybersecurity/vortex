@@ -1,0 +1,17 @@
+{
+  "name": "vortex-site",
+  "private": true,
+  "type": "module",
+  "description": "vortex.avarok.net, generated from README.md and docs/ by build.mjs; GeoHarness builds, gates and deploys it",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "marked": "18.2.0",
+    "smol-toml": "1.9.1"
+  }
+}
