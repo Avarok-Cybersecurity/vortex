@@ -28,7 +28,6 @@
     "url": "git+https://github.com/Avarok-Cybersecurity/vortex.git"
   },
   "author": "Avarok Cybersecurity",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "main": "./dist/main.js",
   "types": "./dist/index.d.ts",
@@ -71,5 +70,8 @@
   },
   "optionalDependencies": {
     "@napi-rs/nice": "1.1.1"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
