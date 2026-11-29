@@ -53,6 +53,7 @@ mainSelector = "main"
 "/" = ["README.md"]
 "/docs/" = ["docs/*.md", "docs/design/*.md"]
 "/docs/compat/" = ["docs/COMPAT.md"]
+"/docs/announcing-0.1.1/" = ["docs/announcing-0.1.1.md"]
 "/docs/design/" = ["docs/DESIGN.md"]
 "/docs/design/01-interface/" = ["docs/design/01-interface.md"]
 "/docs/design/02-architecture/" = ["docs/design/02-architecture.md"]
