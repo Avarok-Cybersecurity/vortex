@@ -37,7 +37,7 @@ worker accounting live in one `SharedArrayBuffer`. Workers take tasks from their
 in shared memory, and small arguments and results (`undefined`, `null`, booleans, numbers,
 strings up to 240 UTF-8 bytes) never touch a `MessagePort`.
 
-**Status.** Version 0.1.0, [on npm](https://www.npmjs.com/package/@avarok/vortex). The shared-memory core
+**Status.** Version 0.1.1, [on npm](https://www.npmjs.com/package/@avarok/vortex). The shared-memory core
 comes in two implementations of one specification: plain JavaScript (the default) and Rust
 (`no_std`, no allocator, no locks) compiled to WebAssembly, chosen with `core: 'rust'`.
 piscina's suite passes on both, and every benchmark below is reported for both.

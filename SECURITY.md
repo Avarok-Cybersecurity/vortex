@@ -2,11 +2,12 @@
 
 ## Supported versions
 
-vortex has not been released yet. Until 0.1.0 is published, security fixes land on the
-default branch only.
+Security fixes land on the default branch and ship in the next patch release of the
+latest minor version.
 
 | Version | Supported |
 |---|---|
+| 0.1.x (latest) | yes |
 | default branch | yes |
 | anything else | no |
 
@@ -47,13 +48,6 @@ given, and spawns no processes.
 - Denial of service by the application itself (unbounded queues it configured, tasks that
   never return).
 - Behaviour that matches piscina 5.3.2 and is documented as such.
-
-## Known issue
-
-Under the `tsx` loader, a terminated worker running a `while (true)` task can occasionally
-keep running after `terminate()`, so `destroy()` never settles. This is a reliability
-defect, tracked in `docs/design/08-node-shim.md` §8.8. If you can make it happen without
-`tsx`, please report it here.
 
 ## Testing behind these claims
 
