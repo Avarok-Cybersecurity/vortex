@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Candidate for 0.1.1.
+## [0.1.1] - 2026-11-29
 
 ### Fixed
 
@@ -86,5 +86,6 @@ First release, published to npm as `@avarok/vortex`.
   uses `eval`, a worker running a `while (true)` task can occasionally survive
   `terminate()`, so `destroy()` never settles (`docs/design/08-node-shim.md` §8.8).
 
-[Unreleased]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Avarok-Cybersecurity/vortex/releases/tag/v0.1.0

@@ -10,7 +10,7 @@ abstract: >-
   WebAssembly with shared memory; a TypeScript shim provides the piscina interface.
 authors:
   - name: "Avarok Cybersecurity"
-version: "0.1.0"
+version: "0.1.1"
 license: "MIT OR Apache-2.0"
 repository-code: "https://github.com/Avarok-Cybersecurity/vortex"
 url: "https://github.com/Avarok-Cybersecurity/vortex"
