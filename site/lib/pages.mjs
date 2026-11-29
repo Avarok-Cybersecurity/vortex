@@ -1,6 +1,7 @@
 // What each page says, assembled from the rendered sources. Pure.
 import { clip, escapeHtml, renderMarkdown, splitReadme } from './markdown.mjs';
 import { homeJsonLd, scriptJson } from './jsonld.mjs';
+import { registryAnchors } from './page.mjs';
 
 const DESCRIPTION_MAX = 160;
 
@@ -10,9 +11,9 @@ function meta(site, updated) {
 
 function linkRow(site) {
   const links = [
-    [`${site.pkg.name} on npm`, site.npmUrl],
+    ...registryAnchors(site),
     ['Source on GitHub', site.repoUrl],
-    ['Design notes', '/docs/design/'],
+    ...site.homeLinks.map(({ label, href }) => [label, href]),
     ['llms.txt', '/llms.txt'],
   ];
   return `<ul class="links">${links.map(([t, h]) => `<li><a href="${escapeHtml(h)}">${escapeHtml(t)}</a></li>`).join('')}</ul>`;
@@ -25,7 +26,8 @@ export function homePage(site, { markdown, updated, render }) {
   const title = `${readme.name}: ${readme.tagline.split(':')[0].replace(/^A /, 'a ')}`;
   const description = clip(site.pkg.description, DESCRIPTION_MAX);
   const jsonLd = scriptJson(homeJsonLd({
-    config: site.config, pkg: site.pkg, repoUrl: site.repoUrl, npmUrl: site.npmUrl, description, dateModified: updated,
+    config: site.config, pkg: site.pkg, software: site.software, repoUrl: site.repoUrl,
+    downloadUrl: site.registry?.url ?? site.repoUrl, description, dateModified: updated,
   }));
   const body = `<h1>${escapeHtml(readme.name)}</h1>
 <p class="lede">${escapeHtml(readme.tagline)}</p>
@@ -49,7 +51,7 @@ export function docsIndex(site, docs, updated) {
   const items = docs
     .map((d) => `<li><a href="${d.route}">${escapeHtml(d.heading)}</a>: ${escapeHtml(clip(d.lede, 200))}</li>`)
     .join('\n');
-  const description = `The ${site.name} documentation: compatibility with piscina, design notes, the core specification and the benchmark method and results.`;
+  const description = site.docsDescription;
   const body = `<h1>${escapeHtml(site.name)} documentation</h1>
 <p class="lede">Every page here is generated from the markdown in the repository's docs/ directory, so it says what the source says.</p>
 ${meta(site, updated)}

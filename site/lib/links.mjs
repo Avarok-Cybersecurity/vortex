@@ -17,7 +17,7 @@ export function routeForSource(source) {
 export function repoWebUrl(repository) {
   const url = typeof repository === 'string' ? repository : repository?.url;
   const m = typeof url === 'string' ? /^(?:git\+)?(https:\/\/github\.com\/[^/]+\/[^/]+?)(?:\.git)?$/.exec(url) : null;
-  if (m === null) throw new Error(`package.json repository is not a GitHub https URL: ${JSON.stringify(repository)}`);
+  if (m === null) throw new Error(`manifest repository is not a GitHub https URL: ${JSON.stringify(repository)}`);
   return m[1];
 }
 

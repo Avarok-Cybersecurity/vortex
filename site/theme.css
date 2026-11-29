@@ -1,16 +1,5 @@
-/* vortex.avarok.net theme, inlined into every page by site/build.mjs; the CSP allows only its hash.
-   Palette and layout from geo.avarok.net (site/theme.css in Avarok-Cybersecurity/geoharness). */
-:root {
-  color-scheme: light dark;
-  --bg: #ffffff; --fg: #0f172a; --muted: #475569; --line: #e2e8f0; --panel: #f8fafc;
-  --link: #3730a3; --accent: #0e7490; --g1: #4338ca; --g2: #0e7490; --code: #f1f5f9;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0b1120; --fg: #e2e8f0; --muted: #a3b1c6; --line: #1e293b; --panel: #111a2e;
-    --link: #a5b4fc; --accent: #67e8f9; --g1: #a5b4fc; --g2: #67e8f9; --code: #172036;
-  }
-}
+/* Layout shared by every Refreshed Software site. site/lib/theme.mjs drops this comment and puts the
+   palette (refresh.toml [theme], used below as var(--name)) and a comment naming the site ahead of it. */
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
