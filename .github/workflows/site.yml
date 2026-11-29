@@ -1,0 +1,109 @@
+name: site
+
+# GeoHarness (https://github.com/Avarok-Cybersecurity/geoharness) builds vortex.avarok.net from README.md and
+# docs/ (site/build.mjs), writes markdown twins, llms.txt, the sitemap and robots.txt Content Signals, gates on
+# the GEO score and on 100 in all four Lighthouse categories (served locally by wrangler with the deploy's own
+# config), deploys an assets-only Cloudflare Worker on vortex.avarok.net, configures the zone and verifies the
+# live site, rolling back if the live checks fail. Settings live in geoharness.toml.
+# Pull requests run the same pipeline with deploy: false: no secrets, no Cloudflare API call, no zone change.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build, gate, deploy, verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Never cancel a deploy half way: runs for master queue behind each other.
+    concurrency:
+      group: deploy-vortex.avarok.net
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history: pages are dated from git (geoharness.toml content.sources); a shallow clone dates every page HEAD.
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Install the site generator (marked, smol-toml)
+        run: npm ci --prefix site --no-audit --no-fund --ignore-scripts
+      - name: Site generator tests
+        run: npm test --prefix site
+      - name: GeoHarness (deploy)
+        id: geoharness
+        uses: Avarok-Cybersecurity/geoharness@5fcfb74458314ef88a185fb13215f006c56a9a03 # main (shared rewrite rules, PR #13)
+        with:
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          site-path: .
+          adapter: command
+          build-command: node site/build.mjs
+          output-dir: site/dist
+          target: workers
+          project-name: vortex-site
+          domains: vortex.avarok.net
+          lighthouse: "true"
+          lighthouse-max-urls: "20"
+          geo-min-score: "90"
+          # Zone-wide: avarok.net serves other hosts too. Exactly geo.avarok.net's choice on the same zone, so this
+          # deploy changes no zone setting; the ones that would change every site on avarok.net stay off.
+          extra-optimizations: all -bot_fight_mode -ai_bots_protection -email_obfuscation -rocket_loader
+          deploy: "true"
+          # A build that fails the live GEO audit or the production Lighthouse gate is replaced by the previous one.
+          rollback-on-failure: "true"
+      - name: Result
+        env:
+          GEO_SCORE: ${{ steps.geoharness.outputs.geo-score }}
+          URL: ${{ steps.geoharness.outputs.url }}
+        run: echo "GEO score $GEO_SCORE at $URL"
+
+  dry-run:
+    name: Build and gate (dry run)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: site-dry-run-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Install the site generator (marked, smol-toml)
+        run: npm ci --prefix site --no-audit --no-fund --ignore-scripts
+      - name: Site generator tests
+        run: npm test --prefix site
+      - name: GeoHarness (dry run, deploy false)
+        id: geoharness
+        uses: Avarok-Cybersecurity/geoharness@5fcfb74458314ef88a185fb13215f006c56a9a03 # main (shared rewrite rules, PR #13)
+        with:
+          site-path: .
+          adapter: command
+          build-command: node site/build.mjs
+          output-dir: site/dist
+          target: workers
+          project-name: vortex-site
+          domains: vortex.avarok.net
+          lighthouse: "true"
+          lighthouse-max-urls: "20"
+          geo-min-score: "90"
+          extra-optimizations: all -bot_fight_mode -ai_bots_protection -email_obfuscation -rocket_loader
+          deploy: "false"
+      - name: Result
+        env:
+          GEO_SCORE: ${{ steps.geoharness.outputs.geo-score }}
+        run: echo "GEO score (build) $GEO_SCORE"
