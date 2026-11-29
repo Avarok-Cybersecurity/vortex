@@ -87,13 +87,16 @@ jobs:
         run: >-
           node crates/vortex-wasm/tests-node/smoke.mjs
           target/wasm/wasm32-unknown-unknown/release/vortex_wasm.wasm 100000 4
-      # One test file per CPU. At 4 on a 2-CPU runner the run queue sat near 12 and
-      # piscina's own build failed test-is-buffer-transferred in 5 of 16 runs (its 5 ms
-      # timer must fire inside a 10 ms wait); at nproc, 0 of 48 for piscina and both cores.
+      # Two test files at a time, whatever the runner. The load comes from the suite's own
+      # pools, so it scales with files in flight, not with CPUs: at 4 files the run queue
+      # sat near 12 on 2 vCPUs and near 15 on 4, and test-is-buffer-transferred (a 5 ms
+      # worker timer inside a 10 ms wait) failed for piscina 5.3.2 itself (5/16, 4/24) as
+      # often as for vortex. `$(nproc)` stopped being 2 when the repo went public (4 vCPUs).
+      # At 2 files: 0 failures in 180 runs (piscina, JS core, Rust core; Node 20 and 22).
       - name: piscina 5.3.2's suite, unmodified, against vortex (JS core, the default)
-        run: npm run compat:vortex -- "$(nproc)"
+        run: npm run compat:vortex -- 2
       - name: piscina 5.3.2's suite, unmodified, against vortex (Rust core)
-        run: npm run compat:vortex-rust -- "$(nproc)"
+        run: npm run compat:vortex-rust -- 2
 
   charts:
     name: charts match bench/results

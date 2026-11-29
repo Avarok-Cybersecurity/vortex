@@ -241,4 +241,6 @@ Three defects found while measuring (the third while chasing a CI failure):
 
 Not a defect: CI's `test-is-buffer-transferred` failures (PR #1). The suite ran 4 files
 on a 2-CPU runner (run queue near 12); piscina 5.3.2 itself failed it in 5 of 16 runs
-there, vortex in 10 of 32. At one file per CPU: 0 of 48 for all three.
+there, vortex in 10 of 32. The load comes from the suite's pools, so it follows files in
+flight, not CPUs: on the 4-vCPU runners (public repo) 4 files still failed it, piscina 4
+of 24, vortex 4 of 39. At 2 files: 0 of 180 for all three, Node 20 and 22.
