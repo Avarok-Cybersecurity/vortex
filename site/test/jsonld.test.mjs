@@ -1,18 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { parse } from 'smol-toml';
 import { entityId, homeJsonLd, scriptJson } from '../lib/jsonld.mjs';
+import { readManifest } from '../lib/manifest.mjs';
+import { geoharness as config, packageJson, refresh } from './fixtures.mjs';
 
-// The real inputs, so the test sees what the site ships.
-const root = join(import.meta.dirname, '..', '..');
-const config = parse(readFileSync(join(root, 'geoharness.toml'), 'utf8'));
-const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-const ld = homeJsonLd({
-  config, pkg, repoUrl: 'https://github.com/Avarok-Cybersecurity/vortex', npmUrl: 'https://www.npmjs.com/package/@avarok/vortex',
-  description: 'd', dateModified: '2026-11-28',
-});
+const pkg = readManifest('package.json', packageJson);
+const args = {
+  config, pkg, software: refresh().software, repoUrl: 'https://github.com/Avarok-Cybersecurity/vortex',
+  downloadUrl: 'https://www.npmjs.com/package/@avarok/vortex', description: 'd', dateModified: '2026-11-28',
+};
+const ld = homeJsonLd(args);
 const byType = (t) => ld['@graph'].find((n) => n['@type'] === t);
 
 test('ids follow the GeoHarness and thomaspbraun.com convention', () => {
@@ -30,21 +27,30 @@ test('the first entity node is the author, with sameAs, working for Avarok', () 
   assert.equal(byType('Organization').name, 'Avarok');
 });
 
-test('the software is described from package.json', () => {
+test('the software is described from the manifest and refresh.toml [software]', () => {
   const code = byType('SoftwareSourceCode');
   const app = byType('SoftwareApplication');
   assert.equal(code.name, '@avarok/vortex');
-  assert.equal(code.version, pkg.version);
+  assert.equal(code.version, '0.1.1');
   assert.equal(code.codeRepository, 'https://github.com/Avarok-Cybersecurity/vortex');
   assert.deepEqual(code.license, ['https://opensource.org/licenses/MIT', 'https://www.apache.org/licenses/LICENSE-2.0']);
+  assert.deepEqual(code.programmingLanguage, ['TypeScript', 'Rust']);
+  assert.equal(code.runtimePlatform, 'Node.js >=20');
+  assert.equal(code.keywords, 'piscina, worker-threads');
   assert.equal(code.author['@id'], 'https://thomaspbraun.com/#person');
-  assert.equal(app.softwareVersion, pkg.version);
+  assert.equal(app.softwareVersion, '0.1.1');
+  assert.equal(app.applicationSubCategory, 'Node.js library');
   assert.equal(app.downloadUrl, 'https://www.npmjs.com/package/@avarok/vortex');
   assert.equal(byType('WebSite').url, 'https://vortex.avarok.net/');
 });
 
 test('an unknown licence id is an error rather than a missing URL', () => {
-  assert.throws(() => homeJsonLd({ config, pkg: { ...pkg, license: 'BSD-3-Clause' }, repoUrl: '', npmUrl: '', description: '', dateModified: '' }), /no licence URL/);
+  assert.throws(() => homeJsonLd({ ...args, pkg: { ...pkg, license: 'BSD-3-Clause' } }), /no licence URL/);
+});
+
+test('an identity that is not a person with an organization is an error', () => {
+  const org = { ...config, identity: { ...config.identity, kind: 'organization' } };
+  assert.throws(() => homeJsonLd({ ...args, config: org }), /\[identity\]/);
 });
 
 test('JSON in a script element cannot end it', () => {

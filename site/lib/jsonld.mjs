@@ -1,5 +1,5 @@
 // The home page's structured data. Pure. Every value comes from geoharness.toml (who is behind the
-// site) or package.json (what the software is); nothing is restated here.
+// site), the manifest (what the software is) or refresh.toml [software]; nothing is restated here.
 //
 // GeoHarness injects its own entity graph only into pages that have none, so the home page, which
 // carries this graph, repeats the nodes GeoHarness would write (the Person first, then WebSite and
@@ -21,17 +21,18 @@ function licenseUrls(spdx) {
   });
 }
 
-export function homeJsonLd({ config, pkg, repoUrl, npmUrl, description, dateModified }) {
+/** `downloadUrl` is the registry page (the repository for registry "other"). */
+export function homeJsonLd({ config, pkg, software, repoUrl, downloadUrl, description, dateModified }) {
   const { site, identity } = config;
   if (identity.kind !== 'person' || identity.organization === undefined) {
-    throw new Error('geoharness.toml: the vortex site names a person with an organization');
+    throw new Error('geoharness.toml [identity]: a Refreshed Software site names a person (kind = "person") with an organization');
   }
   const home = `${site.origin}/`;
   const person = entityId(identity.url, 'person');
   const org = entityId(identity.organization.url, 'organization');
   const app = `${home}#software`;
   const author = { '@id': person };
-  const runtime = `Node.js ${pkg.engines.node}`;
+  const runtime = pkg.runtime;
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -70,7 +71,7 @@ export function homeJsonLd({ config, pkg, repoUrl, npmUrl, description, dateModi
         name: pkg.name,
         description: pkg.description,
         codeRepository: repoUrl,
-        programmingLanguage: ['TypeScript', 'JavaScript', 'Rust', 'WebAssembly'],
+        programmingLanguage: software.programmingLanguage,
         runtimePlatform: runtime,
         license: licenseUrls(pkg.license),
         version: pkg.version,
@@ -88,10 +89,10 @@ export function homeJsonLd({ config, pkg, repoUrl, npmUrl, description, dateModi
         description: pkg.description,
         url: home,
         applicationCategory: 'DeveloperApplication',
-        applicationSubCategory: 'Node.js library',
+        applicationSubCategory: software.applicationSubCategory,
         operatingSystem: runtime,
         softwareVersion: pkg.version,
-        downloadUrl: npmUrl,
+        downloadUrl,
         license: licenseUrls(pkg.license),
         isAccessibleForFree: true,
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },

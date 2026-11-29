@@ -40,7 +40,7 @@ test('a link out of the repository is an error, not a guess', () => {
   assert.throws(() => resolve('../../outside.md', 'docs/COMPAT.md'), /leaves the repository/);
 });
 
-test('the GitHub URL comes from package.json repository', () => {
+test('the GitHub URL comes from the manifest repository', () => {
   assert.equal(repoWebUrl({ type: 'git', url: 'git+https://github.com/Avarok-Cybersecurity/vortex.git' }), repoUrl);
   assert.throws(() => repoWebUrl({ url: 'git@github.com:o/r.git' }), /not a GitHub https URL/);
 });

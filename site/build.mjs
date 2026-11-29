@@ -1,13 +1,17 @@
-// Builds vortex.avarok.net into site/dist from README.md, docs/**/*.md, package.json and
-// geoharness.toml, so the site cannot say anything the repository does not. GeoHarness runs it
-// (adapter "command": node site/build.mjs) and then adds markdown twins, llms.txt, the sitemap and
-// robots.txt. This file does the I/O; everything it decides is in lib/.
+// Builds a Refreshed Software project site into site/dist from README.md, the markdown under
+// refresh.toml's docsDirs, the package manifest (package.json, Cargo.toml or pyproject.toml),
+// geoharness.toml and refresh.toml, so the site cannot say anything the repository does not.
+// GeoHarness runs it (adapter "command": node site/build.mjs) and then adds markdown twins,
+// llms.txt, the sitemap and robots.txt. This file does the I/O; everything it decides is in lib/.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parse as parseToml } from 'smol-toml';
-import { makeResolver, repoWebUrl, routeForSource } from './lib/links.mjs';
+import { validateRefresh } from './lib/config.mjs';
+import { MANIFESTS, chooseManifest, readManifest } from './lib/manifest.mjs';
+import { makeResolver, routeForSource } from './lib/links.mjs';
+import { makeSite } from './lib/site.mjs';
 import { docPage, docsIndex, homePage, makeRender, notFoundPage } from './lib/pages.mjs';
 import { renderPage } from './lib/page.mjs';
 import { headersFile } from './lib/headers.mjs';
@@ -15,14 +19,17 @@ import { headersFile } from './lib/headers.mjs';
 const root = join(import.meta.dirname, '..');
 const dist = join(import.meta.dirname, 'dist');
 const ASSETS = 'assets';
-// The address avarok.net and geo.avarok.net publish for Avarok; the footer's Contact link.
-const CONTACT = 'contact@avarok.net';
+// Every page links these: the header mark (light and dark) and the social card.
+const REQUIRED_ASSETS = ['mark.svg', 'mark-ondark.svg', 'og-image.png'];
 
-const read = (path) => readFileSync(join(root, path), 'utf8');
+const read = (path) => {
+  if (!existsSync(join(root, path))) throw new Error(`${path}: missing at the repository root (see site/README.md)`);
+  return readFileSync(join(root, path), 'utf8');
+};
 
-function markdownSources() {
+function markdownSources(docsDirs) {
   const inDir = (dir) => readdirSync(join(root, dir)).filter((f) => f.endsWith('.md')).sort().map((f) => `${dir}/${f}`);
-  return ['README.md', ...inDir('docs'), ...inDir('docs/design')];
+  return ['README.md', ...docsDirs.flatMap(inDir)];
 }
 
 /** The newest commit date (YYYY-MM-DD) of the files a route is built from, as geoharness.toml lists them. */
@@ -59,24 +66,23 @@ function write(route, html) {
   writeFileSync(file, html);
 }
 
-const pkg = JSON.parse(read('package.json'));
-const config = parseToml(read('geoharness.toml'));
-const style = readFileSync(join(import.meta.dirname, 'theme.css'), 'utf8').trim();
-const repoUrl = repoWebUrl(pkg.repository);
-const site = {
-  config, pkg, style, repoUrl, contact: CONTACT,
-  name: config.site.name,
-  npmUrl: `https://www.npmjs.com/package/${pkg.name}`,
-  ogAlt: `${config.site.name}: ${pkg.description}`,
-};
-if (pkg.homepage !== `${config.site.origin}/` && pkg.homepage !== config.site.origin) {
-  throw new Error(`package.json homepage ${pkg.homepage} is not geoharness.toml's site.origin ${config.site.origin}`);
+function loadPackage(configured) {
+  const present = [...MANIFESTS, ...(configured === undefined ? [] : [configured])].filter((m) => existsSync(join(root, m)));
+  const manifest = chooseManifest(present, configured);
+  const rootCargo = manifest !== 'Cargo.toml' && existsSync(join(root, 'Cargo.toml')) ? read('Cargo.toml') : undefined;
+  return readManifest(manifest, read(manifest), rootCargo);
 }
 
-const sources = markdownSources();
+const config = parseToml(read('geoharness.toml'));
+const refresh = validateRefresh(parseToml(read('refresh.toml')));
+for (const f of REQUIRED_ASSETS) read(`${ASSETS}/${f}`);
+const layout = readFileSync(join(import.meta.dirname, 'theme.css'), 'utf8');
+const site = makeSite({ config, refresh, pkg: loadPackage(refresh.manifest), layout });
+
+const sources = markdownSources(refresh.docsDirs);
 const routes = new Map(sources.map((s) => [s, routeForSource(s)]));
 const sizes = svgSizes();
-const render = makeRender({ resolve: makeResolver({ routes, repoUrl, assetDir: ASSETS }), imageSize: (src) => sizes.get(src) });
+const render = makeRender({ resolve: makeResolver({ routes, repoUrl: site.repoUrl, assetDir: ASSETS }), imageSize: (src) => sizes.get(src) });
 const page = (source) => {
   const route = routes.get(source);
   return { source, route, markdown: read(source), updated: updatedFor(sourcesFor(config, route, source)), render };
@@ -89,6 +95,6 @@ const pages = [homePage(site, page(readme)), docsIndex(site, docs, updatedFor(so
 rmSync(dist, { recursive: true, force: true });
 for (const p of [...pages, notFoundPage(site)]) write(p.route, renderPage(site, p));
 cpSync(join(root, ASSETS), join(dist, ASSETS), { recursive: true });
-const styleHash = createHash('sha256').update(style).digest('base64');
+const styleHash = createHash('sha256').update(site.style).digest('base64');
 writeFileSync(join(dist, '_headers'), headersFile({ styleHash, assets: `/${ASSETS}/*` }));
 console.log(`site: ${pages.length} pages from ${sources.length} markdown files into ${dist}`);

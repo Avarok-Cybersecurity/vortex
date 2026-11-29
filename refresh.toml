@@ -1,0 +1,86 @@
+# site/build.mjs reads this file; GeoHarness never does. It holds every value the site template
+# cannot derive from the package manifest (package.json, Cargo.toml or pyproject.toml) or from
+# geoharness.toml. Every key is required except `manifest`; unknown keys are errors.
+# The values below are vortex's (https://vortex.avarok.net), which they reproduce byte for byte.
+
+# Optional. Which manifest describes the package, as a path from the repository root. Needed only
+# when the root holds more than one (vortex has package.json and a Cargo.toml workspace), or when
+# the published crate is a workspace member ("crates/foo/Cargo.toml").
+manifest = "package.json"
+
+# The footer's Contact link.
+contact = "contact@avarok.net"
+
+# Every *.md in these directories is a page (docs/X.md → /docs/x/); each needs a geoharness.toml
+# [content.sources] route. "docs" or directories under docs/.
+docsDirs = ["docs", "docs/design"]
+
+# The /docs/ page's meta description. Placeholders: {name} (site.name), {replaces.name},
+# {replaces.version}, {replaces.license}.
+docsDescription = "The {name} documentation: compatibility with {replaces.name}, design notes, the core specification and the benchmark method and results."
+
+# The package this project replaces.
+[replaces]
+name = "piscina"
+version = "5.3.2"
+license = "MIT"
+
+# SoftwareSourceCode / SoftwareApplication facts the manifest does not state.
+[software]
+programmingLanguage = ["TypeScript", "JavaScript", "Rust", "WebAssembly"]
+applicationSubCategory = "Node.js library"
+
+# The palette, for light and dark. All ten tokens in both; each bg is also that scheme's
+# <meta name="theme-color">.
+[theme.light]
+bg = "#ffffff"
+fg = "#0f172a"
+muted = "#475569"
+line = "#e2e8f0"
+panel = "#f8fafc"
+link = "#3730a3"
+accent = "#0e7490"
+g1 = "#4338ca"
+g2 = "#0e7490"
+code = "#f1f5f9"
+
+[theme.dark]
+bg = "#0b1120"
+fg = "#e2e8f0"
+muted = "#a3b1c6"
+line = "#1e293b"
+panel = "#111a2e"
+link = "#a5b4fc"
+accent = "#67e8f9"
+g1 = "#a5b4fc"
+g2 = "#67e8f9"
+code = "#172036"
+
+# The header nav, on every page. href placeholders: {repo} (GitHub), {registry} (npmjs.com,
+# crates.io or pypi.org page), {apiDocs} (docs.rs; crates only). One this project has no value
+# for is an error.
+[[nav]]
+label = "Docs"
+href = "/docs/"
+
+[[nav]]
+label = "Benchmarks"
+href = "/#benchmarks"
+
+[[nav]]
+label = "Compatibility"
+href = "/docs/compat/"
+
+[[nav]]
+label = "GitHub"
+href = "{repo}"
+
+[[nav]]
+label = "npm"
+href = "{registry}"
+
+# Extra links in the home page's link row, between "Source on GitHub" and "llms.txt" (may be
+# empty: homeLinks = []). Same placeholders as nav.
+[[homeLinks]]
+label = "Design notes"
+href = "/docs/design/"

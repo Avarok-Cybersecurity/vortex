@@ -1,0 +1,80 @@
+name: Release
+
+# Publishes @avarok/vortex to npm when a GitHub release is published, with npm trusted
+# publishing: the registry accepts a short-lived credential minted from this workflow's
+# GitHub OIDC identity, so no npm token is stored anywhere, and npm attaches a provenance
+# statement to the version automatically.
+#
+# One-time setup on npmjs.com (owner): package @avarok/vortex → Settings → Trusted
+# publishing → GitHub Actions: organization Avarok-Cybersecurity, repository vortex,
+# workflow release.yml, environment npm. The `npm` environment requires the owner's
+# approval, so a release cannot publish without a person saying yes.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: verify, build, test, publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # Trusted publishing needs npm 11.5.1 or newer, which Node 24 ships.
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: The tag, package.json and Cargo.toml name one version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#v}"
+          pkg=$(node -p "require('./package.json').version")
+          cargo=$(sed -n -E 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' Cargo.toml | head -1)
+          echo "tag ${tag}, package.json ${pkg}, Cargo.toml ${cargo}"
+          if [ "$tag" != "$pkg" ] || [ "$tag" != "$cargo" ]; then
+            echo "::error::release tag ${GITHUB_REF_NAME} does not match package.json ${pkg} and Cargo.toml ${cargo}"
+            exit 1
+          fi
+          npm_version=$(npm --version)
+          if [ "$(printf '%s\n' 11.5.1 "$npm_version" | sort -V | head -1)" != 11.5.1 ]; then
+            echo "::error::npm ${npm_version} is older than 11.5.1 and cannot use trusted publishing"
+            exit 1
+          fi
+          if npm view "@avarok/vortex@${pkg}" version >/dev/null 2>&1; then
+            echo "already=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::@avarok/vortex@${pkg} is already on npm (published by hand); nothing to publish"
+          else
+            echo "already=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install the toolchain pinned in rust-toolchain.toml
+        if: steps.version.outputs.already == 'false'
+        run: rustup toolchain install
+      - if: steps.version.outputs.already == 'false'
+        run: npm ci
+      - if: steps.version.outputs.already == 'false'
+        run: npm run build
+      - if: steps.version.outputs.already == 'false'
+        run: npm run typecheck
+      - if: steps.version.outputs.already == 'false'
+        run: npm run test:js
+      - name: wasm core in real worker_threads
+        if: steps.version.outputs.already == 'false'
+        run: >-
+          node crates/vortex-wasm/tests-node/smoke.mjs
+          target/wasm/wasm32-unknown-unknown/release/vortex_wasm.wasm 100000 4
+      - name: Publish with provenance (trusted publishing, no token)
+        if: steps.version.outputs.already == 'false'
+        run: npm publish --access public

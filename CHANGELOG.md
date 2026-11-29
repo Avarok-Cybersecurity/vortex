@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Releases publish from GitHub Actions (`.github/workflows/release.yml`) with npm trusted
+  publishing and provenance, after the owner approves the `npm` environment; no npm token
+  is stored.
+
 ## [0.1.1] - 2026-11-29
 
 ### Fixed
