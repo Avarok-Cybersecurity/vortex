@@ -79,5 +79,9 @@ title = "Project"
 routes = ["/"]
 
 [[llms.sections]]
+title = "Announcements"
+routes = ["/docs/announcing-0.1.1/"]
+
+[[llms.sections]]
 title = "Docs"
 routes = ["/docs/", "/docs/compat/", "/docs/design/", "/docs/design/**"]
