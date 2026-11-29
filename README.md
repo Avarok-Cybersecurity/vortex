@@ -37,22 +37,15 @@ worker accounting live in one `SharedArrayBuffer`. Workers take tasks from their
 in shared memory, and small arguments and results (`undefined`, `null`, booleans, numbers,
 strings up to 240 UTF-8 bytes) never touch a `MessagePort`.
 
-**Status.** Pre-release, version 0.1.0, not yet published to npm. The shared-memory core
+**Status.** Version 0.1.0, [on npm](https://www.npmjs.com/package/@avarok/vortex). The shared-memory core
 comes in two implementations of one specification: plain JavaScript (the default) and Rust
 (`no_std`, no allocator, no locks) compiled to WebAssembly, chosen with `core: 'rust'`.
 piscina's suite passes on both, and every benchmark below is reported for both.
 
 ## Quick start
 
-vortex builds from source. You need Node.js 20 or newer and the Rust toolchain pinned in
-`rust-toolchain.toml` (rustup installs it on first use, with the `wasm32-unknown-unknown`
-target).
-
 ```sh
-git clone https://github.com/Avarok-Cybersecurity/vortex.git
-cd vortex
-npm ci
-npm run build      # wasm core, then the TypeScript shim, into dist/
+npm install @avarok/vortex   # Node.js 20 or newer
 ```
 
 ```js
@@ -221,8 +214,8 @@ faster on every measured cell, up to 2× at 8 threads.
 **Does it need Rust at runtime?** No. The core ships as a `.wasm` file inside `dist/`. Rust
 is needed only to build from source.
 
-**Can I install it from npm?** Not yet. Build from source as shown in
-[Quick start](#quick-start).
+**How do I build it from source?** `npm ci && npm run build` in a clone. That needs the
+Rust toolchain pinned in `rust-toolchain.toml`, with the `wasm32-unknown-unknown` target.
 
 **Which Node.js versions?** 20 and newer (`engines`). The piscina suite has been run on
 20.20.2, 22.23.3 and 25.1.0.
