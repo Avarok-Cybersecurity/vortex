@@ -28,3 +28,7 @@ export const RECORDS_PER_THREAD = 2;
 /** Ceiling on tasks in flight at once (each holds a slot until its result is read).
  * Beyond it, a task the balancer placed waits in the queue for a free slot. */
 export const MAX_IN_FLIGHT = 4096;
+
+/** Interval at which `terminate()` is repeated until a worker exits (pool/terminate.ts).
+ * A normal exit lands within a few ms, so the repeat only fires for a lost request. */
+export const TERMINATE_REPEAT_MS = 100;

@@ -150,7 +150,6 @@ a task that cannot be staged leaves no count). JS tests: 58.
 - Run the suite on Node.js 24 (its two dispose tests run only there). It is green
   on 20.20.2, 22.23.3 and 25.1.0.
 - Phase 2d: lane 2 (`v8.serialize`) behind measurement.
-- Open defect: a terminated worker can keep running a `while (true)` task (see 8.8).
 - Why the JS core falls behind the Rust core at 8 threads (chapter 9, two cores).
 - The remaining per-task crossings of the Rust core (8.9 item 2).
 
@@ -169,30 +168,23 @@ a task that cannot be staged leaves no count). JS tests: 58.
 5. Hybrid completion wake (step 5 of 8.2). A port wake of the *worker* was measured and
    rejected: it made a round trip slower (22 µs against 14.6 µs).
 
-The hang (open defect). In piscina's `thread-count` first test (five `while (true)`
-tasks, minThreads 2, maxThreads 4, `destroy()` once four workers exist) one worker
-occasionally survives `terminate()` and spins forever, so `destroy()` never settles.
+The hang (fixed in 0.1.1). In piscina's `thread-count` first test (five `while (true)`
+tasks, `destroy()` once four workers exist) one worker occasionally survived
+`terminate()`, so `destroy()` never settled. It is Node's, not either core's:
 
-- Reproduced outside the test runner: one cold process per run of that test body,
-  8 busy loops for contention, 48 GB Mac, Node 22.23.3.
-- Pre-existing: the s0 snapshot (before the Phase 3 fixes) hangs at the same rate.
-  s0: 2/60 and 3/150; s5: 5/150 and 2/80.
-- Needs source-map support plus the task's `eval`, not tsx itself. With piscina's
-  `eval.js` fixture: `--import=tsx` hangs as above; `--enable-source-maps` alone, 3/100;
-  no flags, 0/100 (twice). With tsx and a plain `while (true) {}` fixture (no `eval`),
-  0/100. `spin: false` (2/100) and `atomics: 'async'` (6/100) do not avoid it.
-  piscina itself: 0/150 with tsx and 0/100 with `--enable-source-maps`, same harness.
-- `NODE_DEBUG_NATIVE=worker`: Node logs `Worker 5 called Exit(1)` for the survivor
-  but never `Exiting thread`; the other three exit. `sample` shows the survivor in JIT
-  code: `MessagePort::OnMessage` → microtask checkpoint → the task's `eval` loop.
-- A shared stop flag set before `terminate()` and checked before the handler never
-  fired in a hung run, so the task had started before `terminate()` was called, and
-  V8's termination request did not interrupt the running loop.
-- Not in either core: it recurs with the JS core (`core: 'js'`), with the same stack
-  signature (one hang in a local compat run, Node 22.23.2, passed on rerun).
-- Not yet known: why termination is lost. Pure-Node repros of the same shape
-  (waitAsync or Atomics.wait wake, port callbacks, dynamic import, eval) did not hang
-  in several thousand runs.
+- A pure-Node repro (four workers `eval` the loop, main terminates them 0-3 ms later)
+  loses a `terminate()` in 29 of 2400 runs with `--enable-source-maps` and 0 of 2400
+  without (M3 Max, Node 22.23.2). A 2 MB comment in the evaluated string raises the
+  rate (36 of 1200), `new Function` is affected too (21 of 1200): the window is V8
+  compiling code from a string while Node's source-map hook for generated code runs.
+- A second `terminate()` stopped every lost one (34 of 34, none still running).
+- The test body in cold processes, 3200 runs each, with source maps: Rust core 28,
+  JS core 45, piscina 5.3.2 6; without: 0 for all three. On CI (Node 22, Linux) it hung
+  `thread-count` once in 474 suite rounds; the report showed the survivor in the eval.
+- Fix (`pool/terminate.ts`): `destroy()` repeats `terminate()` every
+  `TERMINATE_REPEAT_MS` until the 'exit' event. With it: 0 of 3200 on each core.
+  `js/test/lost-terminate.test.mjs` drops each worker's first `terminate()` and requires
+  `destroy()` to settle; with the repeat removed it does not.
 
 ## 8.9 Two cores (owner decisions of 2026-11-27, measured in chapter 9)
 
