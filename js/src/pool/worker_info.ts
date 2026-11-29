@@ -3,6 +3,7 @@
 import assert from 'node:assert';
 import { Worker, receiveMessageOnPort, type MessagePort, type WorkerOptions } from 'node:worker_threads';
 
+import { TERMINATE_REPEAT_MS } from '../config/tuning';
 import { Errors } from '../errors';
 import { MSG_DROP, MSG_NAME, MSG_NUDGE, MSG_TASK, MSG_WAKE, type ResultMessage, type StartupMessage, type ToMain } from '../protocol';
 import type { TaskInfo } from '../queue/task_info';
@@ -11,6 +12,7 @@ import { LANE_ARENA } from '../wasm/codec';
 import { histWorker } from '../core/api';
 import { summarize, type PiscinaHistogramSummary } from './histogram';
 import { AsynchronouslyCreatedResource } from './resource';
+import { terminateUntilExit } from './terminate';
 import type { Completed, TicketOwner, Transport } from './transport';
 
 export interface PiscinaWorker {
@@ -76,7 +78,7 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
     if (this.terminating || this.destroyed) return;
     this.terminating = true;
     this.clearIdleTimeout();
-    void this.worker.terminate();
+    terminateUntilExit(this.worker, TERMINATE_REPEAT_MS);
     this.port.close();
     for (const taskInfo of this.taskInfos.values()) taskInfo.done(Errors.ThreadTermination());
     this.taskInfos.clear();

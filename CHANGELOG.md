@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Candidate for 0.1.1.
+
+### Fixed
+
+- `destroy()` could hang when Node lost a `terminate()`: with source maps enabled, a
+  termination that lands while V8 compiles code from a string (`eval`, `new Function`)
+  is consumed in Node's source-map hook and the worker keeps running. piscina 5.3.2 has
+  the same exposure. The pool now repeats `terminate()` until the worker exits
+  (`pool/terminate.ts`, `js/test/lost-terminate.test.mjs`). It affected both cores.
+
 ## [0.1.0] - 2026-11-28
 
 First release, published to npm as `@avarok/vortex`.
