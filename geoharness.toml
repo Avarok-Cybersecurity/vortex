@@ -10,11 +10,13 @@ language = "en"
 
 # vortex is written by Thomas Braun and published by Avarok. The person's @id is the one
 # thomaspbraun.com declares (https://thomaspbraun.com/#person), so both sites name one entity.
+# sameAs is the one list of the author's profiles: the JSON-LD Person carries it, and the footer's
+# X link (rel="me") is its x.com entry, which site/build.mjs requires.
 [identity]
 kind = "person"
 name = "Thomas Braun"
 url = "https://thomaspbraun.com"
-sameAs = ["https://github.com/tbraun96"]
+sameAs = ["https://github.com/tbraun96", "https://x.com/tbraun96"]
 organization = { name = "Avarok", url = "https://avarok.net" }
 
 # An open-source library's documentation is meant to be found, quoted and learned, as on

@@ -6,15 +6,21 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { parse as parseToml } from 'smol-toml';
 import { validateRefresh } from './lib/config.mjs';
 import { MANIFESTS, chooseManifest, readManifest } from './lib/manifest.mjs';
 import { makeResolver, routeForSource } from './lib/links.mjs';
 import { makeSite } from './lib/site.mjs';
-import { docPage, docsIndex, homePage, makeRender, notFoundPage } from './lib/pages.mjs';
+import { docPage, docsIndex, docsPages, homePage, makeRender, notFoundPage } from './lib/pages.mjs';
 import { renderPage } from './lib/page.mjs';
 import { headersFile } from './lib/headers.mjs';
+import { FONTS, FONT_DIR, latinFace, licenceFile } from './lib/fonts.mjs';
+import { benchFiles } from './lib/bench.mjs';
+import { servedAssets } from './lib/assets.mjs';
+import { NO_ADDON, validateAddon } from './lib/addon.mjs';
+import { pathToFileURL } from 'node:url';
+import { themeScript } from './lib/themescript.mjs';
 
 const root = join(import.meta.dirname, '..');
 const dist = join(import.meta.dirname, 'dist');
@@ -73,11 +79,35 @@ function loadPackage(configured) {
   return readManifest(manifest, read(manifest), rootCargo);
 }
 
+/** Each font package's latin face (from its own wght.css), with the package directory to copy from. */
+function loadFaces() {
+  return FONTS.map((f) => {
+    const dir = join(import.meta.dirname, 'node_modules', f.pkg);
+    const css = join(dir, 'wght.css');
+    if (!existsSync(css)) throw new Error(`${f.pkg}: not installed; run npm ci --prefix site (it is a devDependency)`);
+    return { ...f, dir, ...latinFace(f.pkg, readFileSync(css, 'utf8')) };
+  });
+}
+
+function copyFonts(faces) {
+  mkdirSync(join(dist, FONT_DIR), { recursive: true });
+  for (const f of faces) {
+    cpSync(join(f.dir, 'files', f.file), join(dist, FONT_DIR, f.file));
+    cpSync(join(f.dir, 'LICENSE'), join(dist, FONT_DIR, licenceFile(f.pkg)));
+  }
+}
+
 const config = parseToml(read('geoharness.toml'));
 const refresh = validateRefresh(parseToml(read('refresh.toml')));
 for (const f of REQUIRED_ASSETS) read(`${ASSETS}/${f}`);
 const layout = readFileSync(join(import.meta.dirname, 'theme.css'), 'utf8');
-const site = makeSite({ config, refresh, pkg: loadPackage(refresh.manifest), layout });
+const faces = loadFaces();
+const data = Object.fromEntries(benchFiles(refresh).map((f) => [f, read(f)]));
+const pkg = loadPackage(refresh.manifest);
+// The project's add-on (refresh.toml addon): its own module, run with the repository root.
+const addon = refresh.addon === undefined ? NO_ADDON : validateAddon(
+  await (await import(pathToFileURL(join(root, refresh.addon)).href)).default({ root, config, refresh, pkg }), refresh.addon);
+const site = makeSite({ config, refresh, pkg, layout, faces, data, addon });
 
 const sources = markdownSources(refresh.docsDirs);
 const routes = new Map(sources.map((s) => [s, routeForSource(s)]));
@@ -90,11 +120,26 @@ const page = (source) => {
 
 const [readme, ...docSources] = sources;
 const docs = docSources.map((s) => docPage(site, page(s)));
-const pages = [homePage(site, page(readme)), docsIndex(site, docs, updatedFor(sourcesFor(config, '/docs/'))), ...docs];
+const index = docsIndex(site, docs, updatedFor(sourcesFor(config, '/docs/')));
+const pages = [homePage(site, page(readme)), ...docsPages(site, index, docs)];
 
 rmSync(dist, { recursive: true, force: true });
 for (const p of [...pages, notFoundPage(site)]) write(p.route, renderPage(site, p));
-cpSync(join(root, ASSETS), join(dist, ASSETS), { recursive: true });
-const styleHash = createHash('sha256').update(site.style).digest('base64');
-writeFileSync(join(dist, '_headers'), headersFile({ styleHash, assets: `/${ASSETS}/*` }));
+const assetFiles = readdirSync(join(root, ASSETS), { recursive: true, withFileTypes: true })
+  .filter((e) => e.isFile()).map((e) => relative(join(root, ASSETS), join(e.parentPath, e.name)).split(sep).join('/'));
+for (const f of servedAssets(assetFiles)) {
+  mkdirSync(dirname(join(dist, ASSETS, f)), { recursive: true });
+  cpSync(join(root, ASSETS, f), join(dist, ASSETS, f));
+}
+copyFonts(faces);
+for (const [to, from] of Object.entries(addon.files)) {
+  if (!existsSync(join(root, from))) throw new Error(`${refresh.addon}: files["${to}"]: ${from} does not exist`);
+  mkdirSync(dirname(join(dist, to)), { recursive: true });
+  cpSync(join(root, from), join(dist, to));
+}
+const sha256 = (text) => createHash('sha256').update(text).digest('base64');
+writeFileSync(join(dist, '_headers'), headersFile({
+  styleHash: sha256(site.style), scriptHashes: [themeScript(), ...(addon.script === '' ? [] : [addon.script])].map(sha256),
+  csp: addon.csp, cached: [`/${ASSETS}/*`, `/${FONT_DIR}/*`],
+}));
 console.log(`site: ${pages.length} pages from ${sources.length} markdown files into ${dist}`);
