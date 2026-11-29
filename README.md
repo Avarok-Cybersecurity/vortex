@@ -13,10 +13,12 @@ shared-memory core.**
 Same API, same options, same events. piscina's own test suite runs against it unmodified
 and passes. MIT OR Apache-2.0.
 
-[![CI](https://github.com/Avarok-Cybersecurity/vortex/actions/workflows/ci.yml/badge.svg)](https://github.com/Avarok-Cybersecurity/vortex/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@avarok/vortex.svg?style=flat-square&color=3fd6a8)](https://www.npmjs.com/package/@avarok/vortex)
+[![CI](https://img.shields.io/github/actions/workflow/status/Avarok-Cybersecurity/vortex/ci.yml?style=flat-square&label=CI)](https://github.com/Avarok-Cybersecurity/vortex/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg?style=flat-square)](#license)
 [![node](https://img.shields.io/badge/node-%3E%3D20-339933.svg?style=flat-square)](#compatibility)
 [![piscina](https://img.shields.io/badge/piscina-5.3.2%20suite%20passing-2a78d6.svg?style=flat-square)](docs/COMPAT.md)
+[![speed](https://img.shields.io/badge/up%20to%205.2%C3%97%20faster%20than-piscina-7aa7ff.svg?style=flat-square)](#benchmarks)
 
 [Quick start](#quick-start) &nbsp;·&nbsp;
 [Migrating from piscina](#migrating-from-piscina) &nbsp;·&nbsp;
