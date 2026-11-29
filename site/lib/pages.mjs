@@ -4,6 +4,7 @@ import { homeJsonLd, scriptJson } from './jsonld.mjs';
 import { chartHtml, checkMigration, heroHtml, readmePanels, statsHtml } from './home.mjs';
 import { docsLayout } from './docs.mjs';
 import { readingMinutes, tocFrom } from './toc.mjs';
+import { splitFrontMatter } from './frontmatter.mjs';
 
 const DESCRIPTION_MAX = 160;
 
@@ -18,21 +19,26 @@ export function homePage(site, { markdown, updated, render }) {
     config: site.config, pkg: site.pkg, software: site.software, repoUrl: site.repoUrl,
     downloadUrl: site.registry?.url ?? site.repoUrl, description, dateModified: updated,
   }));
+  const extra = (html) => (html === '' ? '' : `${html}\n`);
   const body = `${heroHtml(site)}
 ${statsHtml(site.stats)}
-${chartHtml(site.chart, site.repoUrl)}
+${extra(site.addon.home.afterStats)}${chartHtml(site.chart, site.repoUrl)}
 <p class="meta updated">${escapeHtml(site.pkg.name)} ${escapeHtml(site.pkg.version)} · README updated <time datetime="${updated}">${updated}</time></p>
-${readmePanels(html, headings, site.homeCards)}`;
-  return { route: '/', layout: 'home', title, description, body, jsonLd };
+${readmePanels(html, headings, site.homeCards)}${site.addon.home.endOfMain === '' ? '' : `\n${site.addon.home.endOfMain}`}`;
+  return { route: '/', layout: 'home', title, description, body, jsonLd, script: site.addon.script };
 }
 
-/** A page per markdown file under docs/, titled by its first heading; laid out by docsPages. */
+/**
+ * A page per markdown file under docs/, titled by its first heading (front matter `title` and
+ * `description` override the <title> and meta description); laid out by docsPages.
+ */
 export function docPage(site, { source, route, markdown, updated, render }) {
-  const { html, title, lede, headings } = render(markdown, source);
+  const { data, body } = splitFrontMatter(markdown, source);
+  const { html, title, lede, headings } = render(body, source);
   if (title === undefined || lede === undefined) throw new Error(`${source}: needs a # heading and a paragraph`);
   return {
-    route, title: `${title} · ${site.name}`, heading: title, description: clip(lede, DESCRIPTION_MAX), lede,
-    html, updated, minutes: readingMinutes(markdown), toc: tocFrom(headings), dir: source.slice(0, source.lastIndexOf('/')),
+    route, title: `${data.title ?? title} · ${site.name}`, heading: title, description: clip(data.description ?? lede, DESCRIPTION_MAX), lede,
+    html, updated, minutes: readingMinutes(body), toc: tocFrom(headings), dir: source.slice(0, source.lastIndexOf('/')),
   };
 }
 

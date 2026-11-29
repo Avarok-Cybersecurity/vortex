@@ -41,12 +41,38 @@ function rewriteHtml(html, from, resolve, imageSize) {
   });
 }
 
-/** Tables and code blocks scroll sideways on a phone; keyboard users must be able to reach them. */
+/**
+ * Inline tokens as plain text. marked's TextRenderer renders a link's text through
+ * `this.parser`, which a bare TextRenderer lacks; this one parses with itself, so a bold link
+ * stays plain text instead of crashing the build.
+ */
+function plainInline(parser, tokens) {
+  const renderer = new TextRenderer();
+  renderer.parser = { parseInline: (inner) => parser.parseInline(inner, renderer) };
+  return parser.parseInline(tokens, renderer);
+}
+
+/**
+ * Tables and code blocks scroll sideways on a phone; keyboard users must be able to reach them.
+ * Each table region is named by the heading it sits under (a second one under the same heading
+ * gets "Heading, table 2"; one before any heading "Table N"), so no two regions share a name.
+ */
 function scrollable(html) {
-  return html
-    .replace(/<table>/g, '<div class="table" role="region" aria-label="Table" tabindex="0"><table>')
-    .replace(/<\/table>/g, '</table></div>')
-    .replace(/<pre>/g, '<pre tabindex="0">');
+  let heading;
+  let inSection = 0;
+  let outside = 0;
+  const named = html.replace(/<h[1-6] id="([^"]*)">([\s\S]*?)<\/h[1-6]>|<table>/g, (match, id, inner) => {
+    if (id !== undefined) {
+      heading = { id, text: unescapeHtml(inner.replace(/<[^>]+>/g, '')).trim() };
+      inSection = 0;
+      return match;
+    }
+    let name;
+    if (heading === undefined) name = `aria-label="Table ${++outside}"`;
+    else name = ++inSection === 1 ? `aria-labelledby="${heading.id}"` : `aria-label="${escapeHtml(heading.text)}, table ${inSection}"`;
+    return `<div class="table" role="region" ${name} tabindex="0"><table>`;
+  });
+  return named.replace(/<\/table>/g, '</table></div>').replace(/<pre>/g, '<pre tabindex="0">');
 }
 
 /**
@@ -60,7 +86,7 @@ export function renderMarkdown(md, { from, resolve, imageSize }) {
   const headings = [];
   let depth = 1;
   const marked = new Marked({ gfm: true });
-  const plain = (parser, tokens) => unescapeHtml(parser.parseInline(tokens, new TextRenderer()));
+  const plain = (parser, tokens) => unescapeHtml(plainInline(parser, tokens));
   const heading = (parser, tokens, level) => {
     const text = plain(parser, tokens);
     const id = slug(text);

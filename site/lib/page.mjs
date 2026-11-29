@@ -116,7 +116,7 @@ ${page.body}
 </div>
 ${footer(site)}
 </div>
-</body>
+${page.script === undefined || page.script === '' ? '' : `<script type="module">${page.script}</script>\n`}</body>
 </html>
 `;
 }

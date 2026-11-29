@@ -13,7 +13,7 @@ const email = (v) => (typeof v === 'string' && /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,
 const docsDirs = (v) => strings(v) ?? (v.every((d) => d === 'docs' || /^docs\/[a-z0-9._/-]+$/i.test(d) && !d.includes('..'))
   ? undefined : 'every entry must be docs or a directory under docs/');
 // A committed data file: a relative path inside the repository.
-const repoFile = (v) => string(v) ?? (/^[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/i.test(v) && !v.split('/').includes('..')
+export const repoFile = (v) => string(v) ?? (/^[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/i.test(v) && !v.split('/').includes('..')
   ? undefined : 'must be a relative path inside the repository');
 const scalars = (v) => (typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(v).length > 0 &&
   Object.values(v).every((x) => ['string', 'number', 'boolean'].includes(typeof x))
@@ -48,6 +48,8 @@ const SCHEMA = {
   bench: table({ ...selection, title: string, caption: string, unit: string, rows: list({ match: string, label: string, ours: boolean }, 2, 12) }),
   homeCards: strings,
   nav: list(link, 1, Infinity),
+  // A module in the repository that adds to the pages (a live demo): lib/addon.mjs, site/README.md.
+  addon: optional(repoFile),
 };
 
 const isTable = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);

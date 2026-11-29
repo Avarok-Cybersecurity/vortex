@@ -4,10 +4,11 @@ import { readManifest } from '../lib/manifest.mjs';
 import { authorX, installCommand, makeSite } from '../lib/site.mjs';
 import { renderPage } from '../lib/page.mjs';
 import { benchData, faces, geoharness as config, packageJson, refresh } from './fixtures.mjs';
+import { NO_ADDON } from '../lib/addon.mjs';
 
 const layout = '/* not shipped */\nbody { color: var(--fg); }\n';
 const pkg = readManifest('package.json', packageJson);
-const make = (over = {}) => makeSite({ config, refresh: refresh(), pkg, layout, faces, data: benchData, ...over });
+const make = (over = {}) => makeSite({ config, refresh: refresh(), pkg, layout, faces, data: benchData, addon: NO_ADDON, ...over });
 const site = make();
 const html = renderPage(site, { route: '/x/', layout: 'plain', title: 't', description: 'd', body: '<p>b</p>' });
 

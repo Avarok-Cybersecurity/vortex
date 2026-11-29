@@ -4,8 +4,9 @@ import { chartCss, chartHtml, checkMigration, heroHtml, readmePanels, statsHtml 
 import { makeSite } from '../lib/site.mjs';
 import { readManifest } from '../lib/manifest.mjs';
 import { benchData, faces, geoharness as config, packageJson, refresh } from './fixtures.mjs';
+import { NO_ADDON } from '../lib/addon.mjs';
 
-const site = makeSite({ config, refresh: refresh(), pkg: readManifest('package.json', packageJson), layout: '', faces, data: benchData });
+const site = makeSite({ config, refresh: refresh(), pkg: readManifest('package.json', packageJson), layout: '', faces, data: benchData, addon: NO_ADDON });
 const README = "## Migrating\n\n```diff\n- import { Piscina } from 'piscina';\n+ import { Piscina } from '@avarok/vortex';\n```\n";
 
 test('the headline emphasises the replaced package and carries the derived stat', () => {

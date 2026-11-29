@@ -69,7 +69,8 @@ on exact glyph widths.
 | `lib/bench.mjs` | Stats and chart rows derived from committed JSON Lines benchmark results. |
 | `lib/page.mjs` | The HTML shell: head, glass header with nav and theme control, footer. |
 | `lib/home.mjs`, `lib/docs.mjs`, `lib/toc.mjs` | Home parts; docs sidebar, breadcrumb, meta chips; "On this page" and reading time. |
-| `lib/pages.mjs` | The home, docs-index, doc and 404 pages. |
+| `lib/pages.mjs`, `lib/frontmatter.mjs` | The home, docs-index, doc and 404 pages; docs front matter. |
+| `lib/addon.mjs`, `lib/assets.mjs` | The add-on hook's contract; which files under `assets/` are served. |
 | `lib/markdown.mjs`, `lib/links.mjs` | GitHub-flavoured markdown to HTML; links written for GitHub mapped to site routes. |
 | `lib/jsonld.mjs`, `lib/headers.mjs` | The home page's JSON-LD graph and the `_headers` file (CSP by script and style hash). |
 | `test/` | `node --test` suites for every module in `lib/`. |
@@ -82,9 +83,15 @@ on exact glyph widths.
   an intro paragraph. Its `##` sections become the home page's panels; at least one ```` ```diff ````
   block holds the migration the install card shows.
 - One or more docs directories (`refresh.toml` `docsDirs`); each `.md` file needs a `# Title` and
-  a first paragraph. `docs/X.md` is served at `/docs/x/`.
+  a first paragraph. `docs/X.md` is served at `/docs/x/`. A docs file may open with front matter
+  (`---` block of `key: value` lines): `title` and `description` replace the page's <title> and
+  meta description; `date`, `published`, `tags`, `canonical_url`, `cover_image`, `series` and
+  `author` are accepted for syndication tools and ignored; any other key is an error
+  (`lib/frontmatter.mjs`).
 - `assets/mark.svg`, `assets/mark-ondark.svg` (36×36 header mark, light and dark) and
   `assets/og-image.png` (1200×630 social card). Every SVG in `assets/` needs `width` and `height`.
+  Only web media in `assets/` is served (`lib/assets.mjs`: svg, png, jpg, webp, avif, gif, ico,
+  mp4, webm); sources kept beside them, such as `og-image.html`, stay in the repository.
 - Benchmark results as JSON Lines (one object per measurement, e.g. vortex's
   `bench/results/cores-t4.jsonl`), named in `refresh.toml [bench]` and `[[stats]]`.
 - A manifest at the root: `package.json` (npm; `"private": true` is registry "other"),
@@ -99,7 +106,7 @@ on exact glyph widths.
 ## refresh.toml
 
 GeoHarness rejects unknown keys in `geoharness.toml`, so this generator's settings sit beside it.
-Every key is required except `manifest` and `installCommand`; unknown keys are errors, and every
+Every key is required except `manifest`, `installCommand` and `addon`; unknown keys are errors, and every
 failure names its dotted path. `../refresh.toml.example` is vortex's complete, commented file.
 
 | Key | Meaning |
@@ -110,6 +117,7 @@ failure names its dotted path. `../refresh.toml.example` is vortex's complete, c
 | `docsDirs` | Directories whose `*.md` files are pages: `docs` or under `docs/`. Each forms a sidebar group. |
 | `docsDescription` | Meta description of `/docs/`. Placeholders `{name}`, `{replaces.name}`, `{replaces.version}`, `{replaces.license}`. |
 | `homeCards` | README `##` headings, as written, shown side by side as cards. |
+| `addon` | Optional repository path of an add-on module (below), e.g. a live demo. |
 | `[replaces]` | `name`, `version`, `license` of the package this project replaces. |
 | `[software]` | `programmingLanguage` (array) and `applicationSubCategory` for the JSON-LD. |
 | `[accent]` | `light`, `dark`: the project's accent, contrast-checked. |
@@ -130,6 +138,31 @@ field with one value across the chart's records (`{cpu}`, `{node}`).
 is re-run; read from the committed results it cannot. Only a fact no data file holds (vortex's
 "0 fail on piscina's suite") is written as `value`, and the headline uses `{stat1}` so it changes
 with the data.
+
+## Add-ons (a live demo)
+
+A page add-on, such as the live comparison `references/live-demo.md` asks for, is a module in the
+project's repository named by `refresh.toml` `addon = "demo/addon.mjs"`, never an edit to `site/`
+and never a wrapper around `build.mjs`. Its default export gets `{ root, config, refresh, pkg }`
+(the repository root, geoharness.toml, refresh.toml and the manifest), may do its own I/O, and
+returns every one of these keys (`lib/addon.mjs` rejects a missing or unknown one):
+
+```js
+export default async function addon({ root, pkg }) {
+  return {
+    css: '.live { … }',                    // joins every page's one inline stylesheet (one hash)
+    home: { afterStats: '<section …>', endOfMain: '<dialog …>' }, // home page, inside <main>
+    script: "import('/demo/boot.mjs');",   // one inline module script on the home page, by hash
+    files: { 'demo/boot.mjs': 'demo/boot.mjs', 'demo/x_bg.wasm': 'demo/.build/x_bg.wasm' },
+    csp: { selfScripts: true, wasm: true, workers: true }, // 'self' scripts, 'wasm-unsafe-eval', worker-src 'self'
+  };
+}
+```
+
+Empty strings, `{}` and `false` say "none". `files` maps a served path to a repository path; it
+may not serve HTML or leave the site. The CSP widens only as far as `csp` asks, never to
+`'unsafe-inline'` or `'unsafe-eval'`. Lighthouse is measured with the demo unopened, so its markup
+must load nothing until it is used.
 
 ## How GeoHarness runs it
 

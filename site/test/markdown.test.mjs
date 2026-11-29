@@ -32,7 +32,7 @@ test('a bold question opening a paragraph becomes a heading below its section', 
 
 test('tables and code blocks can be scrolled with the keyboard', () => {
   const { html } = render('| a | b |\n|---|---|\n| 1 | 2 |\n\n```sh\nnpm ci\n```\n');
-  assert.match(html, /<div class="table" role="region" aria-label="Table" tabindex="0"><table>/);
+  assert.match(html, /<div class="table" role="region" aria-label="Table 1" tabindex="0"><table>/);
   assert.match(html, /<\/table><\/div>/);
   assert.match(html, /<pre tabindex="0"><code class="language-sh">/);
 });
@@ -62,4 +62,31 @@ test('the README header block gives name, tagline and intro; the body follows --
 
 test('a README without the header block is an error', () => {
   assert.throws(() => splitReadme('# vortex\n\ntext\n'), /no --- line/);
+});
+
+test('a paragraph that opens with a bold link renders (plain text of a link needs a parser)', () => {
+  const { html } = render('## Links\n\n**[heic-rs.avarok.net](https://heic-rs.avarok.net/) runs it live.** On your device.\n\n**[Is it fast?](docs/COMPAT.md)** Yes.\n');
+  assert.match(html, /<p><strong><a href="https:\/\/heic-rs.avarok.net\/">heic-rs.avarok.net<\/a> runs it live.<\/strong> On your device.<\/p>/);
+  assert.match(html, /<h3 id="is-it-fast">.*<a href="\/docs\/compat\/">Is it fast\?<\/a><\/h3>\n<p>Yes.<\/p>/);
+});
+
+test('each table region is named by its own heading, never one shared label', () => {
+  const { html } = render('## Results\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n## Hardware\n\nThe machine.\n\n| c |\n|---|\n| 3 |\n');
+  const labels = [...html.matchAll(/<div class="table" role="region" ([^>]*)>/g)].map((m) => m[1]);
+  assert.equal(labels.length, 2);
+  assert.ok(labels.every((l) => !/aria-label="Table"/.test(l)), labels.join(' | '));
+  assert.match(labels[0], /aria-labelledby="results"/);
+  assert.match(labels[1], /aria-labelledby="hardware"/);
+});
+
+test('a table before any heading gets a numbered label of its own', () => {
+  const { html } = render('| a |\n|---|\n| 1 |\n\n| b |\n|---|\n| 2 |\n');
+  const labels = [...html.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]);
+  assert.deepEqual(labels, ['Table 1', 'Table 2']);
+});
+
+test('a second table under the same heading gets a distinct label', () => {
+  const { html } = render('## Results\n\n| a |\n|---|\n| 1 |\n\n| b |\n|---|\n| 2 |\n');
+  assert.match(html, /role="region" aria-labelledby="results" tabindex="0"><table>/);
+  assert.match(html, /role="region" aria-label="Results, table 2" tabindex="0"><table>/);
 });

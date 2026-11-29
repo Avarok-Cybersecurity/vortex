@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm';
 import { createHash } from 'node:crypto';
 import { THEMES, themeScript } from '../lib/themescript.mjs';
 import { headersFile } from '../lib/headers.mjs';
+import { NO_ADDON } from '../lib/addon.mjs';
 
 /** Just enough DOM for the script: attributes, classList, listeners, querySelectorAll. */
 class El {
@@ -88,7 +89,7 @@ test('the copy button copies its command and says so in the live region', async 
 
 test('the CSP admits the script and the style by hash, and never unsafe-inline', () => {
   const scriptHash = createHash('sha256').update(themeScript()).digest('base64');
-  const h = headersFile({ styleHash: 'S', scriptHash, cached: ['/assets/*', '/fonts/*'] });
+  const h = headersFile({ styleHash: 'S', scriptHashes: [scriptHash], csp: NO_ADDON.csp, cached: ['/assets/*', '/fonts/*'] });
   assert.match(h, new RegExp(`script-src 'sha256-${scriptHash.replace(/[+/]/g, '\\$&')}'`));
   assert.match(h, /style-src 'sha256-S'/);
   assert.match(h, /font-src 'self'/);

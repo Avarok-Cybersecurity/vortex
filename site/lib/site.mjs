@@ -34,9 +34,10 @@ export function authorX(identity) {
 /**
  * `config` is geoharness.toml, `refresh` the validated refresh.toml, `pkg` the manifest facts
  * (readManifest), `layout` theme.css, `faces` the font faces (lib/fonts.mjs) and `data` the text
- * of every benchmark file refresh.toml names, by path.
+ * of every benchmark file refresh.toml names, by path. `addon` is the add-on's checked result
+ * (lib/addon.mjs), NO_ADDON when refresh.toml names none.
  */
-export function makeSite({ config, refresh, pkg, layout, faces, data }) {
+export function makeSite({ config, refresh, pkg, layout, faces, data, addon }) {
   checkHomepage(pkg, config.site.origin);
   const repoUrl = repoWebUrl(pkg.repository);
   const registry = registryLinks(pkg);
@@ -69,7 +70,8 @@ export function makeSite({ config, refresh, pkg, layout, faces, data }) {
     // The browser chrome matches the page background of each scheme.
     themeColor: { light: palette.light.bg, dark: palette.dark.bg },
     faces,
-    style: `${themeCss({ host: new URL(config.site.origin).host, palette, faces, layout })}\n${chartCss(chart)}`,
+    addon,
+    style: `${themeCss({ host: new URL(config.site.origin).host, palette, faces, layout })}\n${chartCss(chart)}${addon.css === '' ? '' : `\n${addon.css}`}`,
     ogAlt: `${config.site.name}: ${pkg.description}`,
   };
 }
