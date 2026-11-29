@@ -41,7 +41,7 @@ jobs:
         run: npm test --prefix site
       - name: GeoHarness (deploy)
         id: geoharness
-        uses: Avarok-Cybersecurity/geoharness@5fcfb74458314ef88a185fb13215f006c56a9a03 # main (shared rewrite rules, PR #13)
+        uses: Avarok-Cybersecurity/geoharness@f3774d90fc47231175cf8d20492b44a9fa3e6a34 # fix/lighthouse-blank-page-same-origin (PR #14)
         with:
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -89,7 +89,7 @@ jobs:
         run: npm test --prefix site
       - name: GeoHarness (dry run, deploy false)
         id: geoharness
-        uses: Avarok-Cybersecurity/geoharness@5fcfb74458314ef88a185fb13215f006c56a9a03 # main (shared rewrite rules, PR #13)
+        uses: Avarok-Cybersecurity/geoharness@f3774d90fc47231175cf8d20492b44a9fa3e6a34 # fix/lighthouse-blank-page-same-origin (PR #14)
         with:
           site-path: .
           adapter: command
