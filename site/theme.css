@@ -1,17 +1,18 @@
 /* Layout shared by every Refreshed Software site: the glass theme. site/lib/theme.mjs drops this
    comment and puts the palette (site/lib/palette.mjs, var(--name) below), the font faces and a
-   comment naming the site ahead of it. Orbs are radial gradients on .page, not blurred elements. */
+   comment naming the site ahead of it. Orbs are radial gradients on one fixed, viewport-sized layer:
+   painted on .page they were rasterised over the whole page height on every repaint. */
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.65 var(--font-body); }
-.page {
-  min-height: 100vh; overflow-x: clip;
+.page { min-height: 100vh; overflow-x: clip; isolation: isolate; }
+.page::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
     radial-gradient(760px circle at 0 0, var(--orb1) 0 28%, transparent 72%),
     radial-gradient(640px circle at 100% 14%, var(--orb2) 0 24%, transparent 72%),
     radial-gradient(560px circle at 40% 50%, var(--orb3) 0 20%, transparent 72%),
-    radial-gradient(700px circle at 100% 90%, var(--orb1) 0 24%, transparent 72%),
-    var(--bg);
+    radial-gradient(700px circle at 100% 90%, var(--orb1) 0 24%, transparent 72%);
 }
 a { color: var(--link); text-underline-offset: .18em; }
 a:focus-visible, button:focus-visible, summary:focus-visible, pre:focus-visible, .table:focus-visible {
@@ -198,7 +199,7 @@ thead th { border-top: 0; color: var(--fg); }
 /* Solid panels and no motion for those who ask. */
 @media (prefers-reduced-transparency: reduce) {
   .glass, .seg { background: var(--solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .page { background: var(--bg); }
+  .page::before { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
