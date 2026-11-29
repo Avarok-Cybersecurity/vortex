@@ -22,9 +22,13 @@ test('the first entity node is the author, with sameAs, working for Avarok', () 
   assert.equal(person['@type'], 'Person');
   assert.equal(person.name, 'Thomas Braun');
   assert.equal(person.url, 'https://thomaspbraun.com');
-  assert.deepEqual(person.sameAs, ['https://github.com/tbraun96']);
+  assert.deepEqual(person.sameAs, ['https://github.com/tbraun96', 'https://x.com/tbraun96']);
   assert.equal(person.worksFor['@id'], 'https://avarok.net/#organization');
   assert.equal(byType('Organization').name, 'Avarok');
+});
+
+test('the author\'s X profile is in the Person sameAs, from geoharness.toml [identity]', () => {
+  assert.ok(ld['@graph'][0].sameAs.includes('https://x.com/tbraun96'));
 });
 
 test('the software is described from the manifest and refresh.toml [software]', () => {
