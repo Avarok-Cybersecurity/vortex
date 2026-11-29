@@ -94,7 +94,7 @@ Is vortex a drop-in replacement for piscina? For piscina 5.3.2, yes; change the 
 Is vortex faster than piscina? On the measured cells above, yes for throughput and for p50
 and p99 latency. Nothing else was measured.
 
-Can I install vortex from npm? Not yet; build from source.
+Can I install vortex from npm? Yes: `npm install @avarok/vortex` (0.1.1, published with npm provenance from GitHub Actions).
 
 Does vortex need Rust at runtime? No; only to build.
 
