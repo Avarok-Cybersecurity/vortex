@@ -66,7 +66,8 @@ First release, published to npm as `@avarok/vortex`.
   to piscina's level.
 - CI ran piscina's suite at 4 test files on a 2-CPU runner; the saturated runner failed
   `test-is-buffer-transferred` for piscina itself (5 of 16 runs) and for vortex alike.
-  It now runs one file per CPU.
+  It runs two files at a time: `$(nproc)` became 4 when the repo went public, and the
+  4-vCPU runners failed it again (piscina 4/24); at 2 files, 0 in 180 runs.
 - `npm run test:js` on Node 20, which does not expand globs in `--test`.
 
 ### Known issues
