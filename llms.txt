@@ -6,7 +6,7 @@
 > SharedArrayBuffer, managed by one of two cores that implement the same specification:
 > plain JavaScript (default) or Rust compiled to WebAssembly (option core: 'rust').
 
-Package name: @avarok/vortex (not yet published to npm; build from source)
+Package name: @avarok/vortex (npm: https://www.npmjs.com/package/@avarok/vortex; install with `npm install @avarok/vortex`)
 Version: 0.1.0, pre-release
 License: MIT OR Apache-2.0
 Repository: https://github.com/Avarok-Cybersecurity/vortex
