@@ -164,11 +164,12 @@ node scripts/bench-charts.mjs bench/charts.json assets
   by port message alone (no `Atomics.waitAsync`) took it to 686k and p99 from 28 to 11 µs.
 - **Builds before commit 9a39534 can hang**: a lost wake-up in the main thread's completion
   wait (both cores; 2 of 40 cold `obj` cells). Fixed; modelled in `loom_main_wait.rs`.
-- **Open defect: a terminated worker can survive `terminate()`.** With source maps enabled
-  (`--enable-source-maps`, or the `tsx` loader piscina's test suite runs under) and a task
-  that runs `eval`, a worker running a `while (true)` task occasionally keeps running after
-  `terminate()`, so `destroy()` never settles: 3 of 100 cold runs of one piscina test; 0 of
-  100 without flags or without `eval`; 0 for piscina. Cause unknown:
+- **0.1.0 can hang in `destroy()`; fixed in 0.1.1.** With source maps enabled
+  (`--enable-source-maps`, or the `tsx` loader), Node can lose a `terminate()` that lands
+  while V8 compiles code from a string (`eval`, `new Function`), and the worker keeps
+  running. This is Node's behaviour; piscina 5.3.2 is exposed too. 0.1.1 repeats
+  `terminate()` until the worker exits: 0 of 3200 runs on each core, against 28 (Rust
+  core) and 45 (JS core) before the fix:
   [docs/design/08-node-shim.md §8.8](docs/design/08-node-shim.md).
 
 ## Compatibility

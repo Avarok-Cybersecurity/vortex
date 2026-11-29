@@ -71,10 +71,10 @@ repetitions there (echo 270k to 381k).
   workloads, 4 and 8 threads, library defaults.
 - Builds before commit 9a39534 had a lost wake-up in the main thread's completion wait
   (2 of 40 cold obj cells hung); fixed and modelled with loom.
-- Open defect: with source maps enabled and a task that uses eval, a worker running a
-  while (true) task can occasionally survive terminate(), so destroy() never settles
-  (3 of 100 cold runs of one piscina test; 0 of 100 without flags; 0 of 100 for piscina).
-  Cause unknown.
+- Fixed in 0.1.1: with source maps enabled, Node can lose a terminate() that lands while
+  V8 compiles code from a string (eval, new Function), so destroy() in 0.1.0 could hang
+  (piscina 5.3.2 is exposed too). 0.1.1 repeats terminate() until the worker exits:
+  0 of 3200 runs on each core, against 28 and 45 before.
   docs/design/08-node-shim.md section 8.8.
 
 ## Architecture
