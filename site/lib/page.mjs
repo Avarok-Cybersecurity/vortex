@@ -91,13 +91,13 @@ export function renderPage(site, page) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${preloadLinks(site.faces, `${page.aside ?? ''}${page.body}${page.after ?? ''}`)}
 <title>${escapeHtml(page.title)}</title>
 <meta name="description" content="${escapeHtml(page.description)}">
 <link rel="canonical" href="${escapeHtml(canonical)}">${robots}
 <meta name="theme-color" content="${escapeHtml(site.themeColor.light)}" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="${escapeHtml(site.themeColor.dark)}" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
-${preloadLinks(site.faces)}
 <meta property="og:image" content="${escapeHtml(site.config.site.origin)}/assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">

@@ -3,7 +3,7 @@
    comment naming the site ahead of it. Orbs are radial gradients on .page, not blurred elements. */
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.65 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.65 var(--font-body); }
 .page {
   min-height: 100vh; overflow-x: clip;
   background:
@@ -17,8 +17,8 @@ a { color: var(--link); text-underline-offset: .18em; }
 a:focus-visible, button:focus-visible, summary:focus-visible, pre:focus-visible, .table:focus-visible {
   outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px;
 }
-.h, h1, h2, h3 { font-family: "Space Grotesk", Inter, system-ui, sans-serif; letter-spacing: -.02em; }
-.mono, code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.h, h1, h2, h3 { font-family: var(--font-head); letter-spacing: -.02em; }
+.mono, code, pre { font-family: var(--font-code); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: absolute; left: -999px; top: 0; background: var(--bg); padding: .5rem 1rem; z-index: 3; }
 .skip:focus { left: 1rem; }
@@ -126,7 +126,7 @@ footer.site a { color: var(--muted); }
 .prose li, .art li { margin: 6px 0; }
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 24px; }
 .cards .card { margin: 0; color: var(--muted); }
-.card h2 { font-family: Inter, system-ui, sans-serif; color: var(--brand); font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 16px; }
+.card h2 { font-family: var(--font-body); color: var(--brand); font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 16px; }
 code { font-size: .88em; background: var(--chip); padding: 2px 6px; border-radius: 6px; overflow-wrap: anywhere; }
 pre { background: var(--code); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; overflow-x: auto; font-size: 14px; line-height: 1.75; }
 pre code { background: none; padding: 0; overflow-wrap: normal; }
@@ -189,6 +189,8 @@ thead th { border-top: 0; color: var(--fg); }
   .cards { grid-template-columns: minmax(0, 1fr); }
   .prose h2, .art h2 { font-size: 23px; }
   .art h1 { font-size: 32px; }
+  .meta { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .meta > [aria-hidden="true"] { display: none; }
   footer.site { padding: 56px 16px 28px; }
   footer.site .bar { padding: 18px 20px; flex-wrap: wrap; }
 }

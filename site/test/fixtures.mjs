@@ -1,5 +1,6 @@
 // Inputs shaped like a real project's, shared by the tests. vortex's values, so a test reads as
 // the site that ships; nothing here is imported by build.mjs or lib/.
+import { FONTS } from '../lib/fonts.mjs';
 
 export const geoharness = {
   site: { origin: 'https://vortex.avarok.net', name: 'vortex', language: 'en' },
@@ -62,12 +63,8 @@ export function refresh() {
   };
 }
 
-/** Faces as build.mjs passes them (lib/fonts.mjs latinFace plus the FONTS entry). */
-export const faces = [
-  { family: 'Inter', file: 'inter-latin-wght-normal.woff2', weight: '100 900', unicodeRange: 'U+0000-00FF', preload: true },
-  { family: 'Space Grotesk', file: 'space-grotesk-latin-wght-normal.woff2', weight: '300 700', unicodeRange: 'U+0000-00FF', preload: true },
-  { family: 'JetBrains Mono', file: 'jetbrains-mono-latin-wght-normal.woff2', weight: '100 800', unicodeRange: 'U+0000-00FF', preload: false },
-];
+/** Faces as build.mjs passes them: each FONTS entry plus its latin face (lib/fonts.mjs latinFace). */
+export const faces = FONTS.map((f) => ({ ...f, file: `${f.pkg.split('/').pop()}-latin-wght-normal.woff2`, weight: '100 900', unicodeRange: 'U+0000-00FF' }));
 
 export const packageJson = JSON.stringify({
   name: '@avarok/vortex', version: '0.1.1', license: 'MIT OR Apache-2.0',

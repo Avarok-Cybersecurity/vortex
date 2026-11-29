@@ -41,8 +41,16 @@ the page still follows the OS, and the control and copy button are hidden.
 **Fonts** are the latin-subset variable woff2 files of `@fontsource-variable/inter`,
 `space-grotesk` and `jetbrains-mono`, pinned as devDependencies. The build reads each package's
 `wght.css`, copies the file and the package's OFL `LICENSE` into `dist/fonts/` (as
-`<name>-OFL.txt`), writes `font-display: swap` faces and preloads Inter and Space Grotesk. No
-request leaves the site.
+`<name>-OFL.txt`), writes `font-display: swap` faces, and preloads Inter and Space Grotesk on every
+page and JetBrains Mono on pages with code. No request leaves the site. Each family also gets a
+metric-matched local fallback (`"Inter fallback"`: Arial / Liberation Sans / Arimo resized with
+`size-adjust` and ascent/descent overrides; Courier New / Liberation Mono for code), placed right
+after it in the `--font-body` / `--font-head` / `--font-code` stacks that `theme.css` uses. When a
+font arrives after first paint, the swap then moves no text (the Lighthouse layout-shift metric);
+without them a late Inter swap re-wrapped every paragraph. The values are measured from the pinned
+5.3.0 files (`FONT_VERSION`); a test fails if the installed version changes, and they must be
+re-measured with it. On phones the docs meta chips stack one per line, so no wrap point depends
+on exact glyph widths.
 
 **Reduced transparency / motion:** panels turn solid and the orbs go; no animation runs.
 
