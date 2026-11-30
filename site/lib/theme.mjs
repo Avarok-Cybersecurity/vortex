@@ -7,7 +7,7 @@ import { fontFaceCss } from './fonts.mjs';
 export function themeCss({ host, palette, faces, layout }) {
   const rules = layout.trim().replace(/^\/\*[\s\S]*?\*\/\s*/, '');
   return `/* ${host} theme, inlined into every page by site/build.mjs; the CSP allows only its hash.
-   The Refreshed Software glass theme: palette in site/lib/palette.mjs, layout in site/theme.css. */
+   The Avarok glass theme: palette in site/lib/palette.mjs, layout in site/theme.css. */
 ${paletteCss(palette)}
 ${fontFaceCss(faces)}
 ${rules}`;

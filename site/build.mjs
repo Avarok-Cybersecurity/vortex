@@ -1,4 +1,4 @@
-// Builds a Refreshed Software project site into site/dist from README.md, the markdown under
+// Builds an Avarok project site into site/dist from README.md, the markdown under
 // refresh.toml's docsDirs, the package manifest (package.json, Cargo.toml or pyproject.toml),
 // geoharness.toml and refresh.toml, so the site cannot say anything the repository does not.
 // GeoHarness runs it (adapter "command": node site/build.mjs) and then adds markdown twins,

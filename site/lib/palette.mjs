@@ -1,4 +1,4 @@
-// The glass palette every Refreshed Software site shares: Avarok's purples (#6E59A5, #9B87F5) on
+// The glass palette every Avarok project site shares: Avarok's purples (#6E59A5, #9B87F5) on
 // #0c0a18 (dark) or #f5f3fc (light). A project brings only its accent, refresh.toml [accent].
 // Pure. lib/contrast.mjs measures these values; lib/theme.mjs writes them as custom properties.
 

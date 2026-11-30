@@ -1,4 +1,4 @@
-/* Layout shared by every Refreshed Software site: the glass theme. site/lib/theme.mjs drops this
+/* Layout shared by every Avarok project site: the glass theme. site/lib/theme.mjs drops this
    comment and puts the palette (site/lib/palette.mjs, var(--name) below), the font faces and a
    comment naming the site ahead of it. Orbs are radial gradients on one fixed, viewport-sized layer:
    painted on .page they were rasterised over the whole page height on every repaint. */

@@ -1,6 +1,6 @@
-# Refreshed Software site generator
+# Project site generator
 
-Every Refreshed Software project site (`<name>.avarok.net`) is built by this directory, copied
+Every Avarok project site (`<name>.avarok.net`) is built by this directory, copied
 unchanged into the project's repository as `site/`. It turns `README.md`, the markdown under
 `docs/` and the project's committed benchmark results into static pages in the **glass theme**;
 GeoHarness then adds markdown twins, `llms.txt`, the sitemap and `robots.txt`, gates the result

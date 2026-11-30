@@ -25,7 +25,7 @@ function licenseUrls(spdx) {
 export function homeJsonLd({ config, pkg, software, repoUrl, downloadUrl, description, dateModified }) {
   const { site, identity } = config;
   if (identity.kind !== 'person' || identity.organization === undefined) {
-    throw new Error('geoharness.toml [identity]: a Refreshed Software site names a person (kind = "person") with an organization');
+    throw new Error('geoharness.toml [identity]: an Avarok project site names a person (kind = "person") with an organization');
   }
   const home = `${site.origin}/`;
   const person = entityId(identity.url, 'person');

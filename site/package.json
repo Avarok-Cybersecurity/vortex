@@ -2,7 +2,7 @@
   "name": "refresh-site",
   "private": true,
   "type": "module",
-  "description": "A Refreshed Software project site, generated from README.md, docs/, the package manifest, geoharness.toml and refresh.toml by build.mjs; GeoHarness builds, gates and deploys it",
+  "description": "An Avarok project site, generated from README.md, docs/, the package manifest, geoharness.toml and refresh.toml by build.mjs; GeoHarness builds, gates and deploys it",
   "engines": {
     "node": ">=22"
   },
