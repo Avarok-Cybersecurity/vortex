@@ -60,7 +60,7 @@
   },
   "devDependencies": {
     "@types/concat-stream": "2.0.3",
-    "@types/node": "22.19.1",
+    "@types/node": "26.6.11",
     "concat-stream": "2.0.0",
     "piscina": "5.3.2",
     "tinypool": "2.2.0",
