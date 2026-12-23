@@ -234,8 +234,7 @@ vortex is a project of **[Avarok Cybersecurity](https://github.com/Avarok-Cybers
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or
-  <https://www.apache.org/licenses/LICENSE-2.0>)
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
 - MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option. Material from piscina and Node.js is credited in
@@ -244,3 +243,8 @@ at your option. Material from piscina and Node.js is credited in
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion
 in this work by you, as defined in the Apache-2.0 license, shall be dual licensed as above,
 without any additional terms or conditions.
+
+---
+Enjoy superior, free, open-source, non-GPL licensed software? Consider following Thomas Braun
+([GitHub](https://github.com/tbraun96) ◆ [thomaspbraun.com](https://thomaspbraun.com) ◆ [LinkedIn](https://linkedin.com/in/tpbraun) ◆ [Medium Blog](https://blog.thomaspbraun.com/)).
+Here's a list of more software: [heic-rs](https://heic-rs.avarok.net) (HEIC codec) ◆ [perennial](https://perennial.avarok.net) (persistent collections) ◆ [glance](https://glance.avarok.net) (accessibility checker)
