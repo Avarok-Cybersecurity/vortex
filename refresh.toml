@@ -1,4 +1,4 @@
-# site/build.mjs reads this file; GeoHarness never does. It holds every value the site template
+# GeoHarness reads this file for its project generator (adapter project). It holds every value the site template
 # cannot derive from the package manifest (package.json, Cargo.toml or pyproject.toml) or from
 # geoharness.toml or a data file the repository commits. Every key is required except `manifest`
 # and `installCommand`; unknown keys are errors.
@@ -22,24 +22,10 @@ docsDescription = "The {name} documentation: compatibility with {replaces.name},
 # README.md sections (## headings, as written) shown side by side as cards after the others.
 homeCards = ["How it works", "What this does not prove"]
 
-# The package this project replaces.
-[replaces]
-name = "piscina"
-version = "5.3.2"
-license = "MIT"
-
 # SoftwareSourceCode / SoftwareApplication facts the manifest does not state.
 [software]
 programmingLanguage = ["TypeScript", "JavaScript", "Rust", "WebAssembly"]
 applicationSubCategory = "Node.js library"
-
-# The project's accent, the one colour the glass theme takes from the project (the Avarok purples,
-# backgrounds and text colours are the template's own, site/lib/palette.mjs). Used for the hero dot,
-# the second stat, added diff lines and focus rings. The build checks it numerically: at least
-# 4.5:1 against the page and every panel surface of its theme, or it fails naming the pair.
-[accent]
-light = "#08745a"
-dark = "#3fd6a8"
 
 # The install command is derived from the manifest (npm i @avarok/vortex). The hero's text: the
 # headline and lede may use {replaces.name} (shown in the brand colour) and {stat1}..{stat3}, the
