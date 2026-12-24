@@ -1,7 +1,7 @@
 name: site
 
 # GeoHarness (https://github.com/Avarok-Cybersecurity/geoharness) builds vortex.avarok.net from README.md and
-# docs/ (site/build.mjs), writes markdown twins, llms.txt, the sitemap and robots.txt Content Signals, gates on
+# docs/ (GeoHarness adapter project), writes markdown twins, llms.txt, the sitemap and robots.txt Content Signals, gates on
 # the GEO score and on 100 in all four Lighthouse categories (served locally by wrangler with the deploy's own
 # config), deploys an assets-only Cloudflare Worker on vortex.avarok.net, configures the zone and verifies the
 # live site, rolling back if the live checks fail. Settings live in geoharness.toml.
@@ -32,13 +32,6 @@ jobs:
           persist-credentials: false
           # Full history: pages are dated from git (geoharness.toml content.sources); a shallow clone dates every page HEAD.
           fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-      - name: Install the site generator (marked, smol-toml and the self-hosted fonts)
-        run: npm ci --prefix site --no-audit --no-fund --ignore-scripts
-      - name: Site generator tests
-        run: npm test --prefix site
       - name: GeoHarness (deploy)
         id: geoharness
         uses: Avarok-Cybersecurity/geoharness@85ccc0f1ab0dc9bb8737c09ab8b7056756bb1ee6 # main (project sites, PR #23; certificate fix, PR #24)
@@ -46,9 +39,8 @@ jobs:
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           site-path: .
-          adapter: command
-          build-command: node site/build.mjs
-          output-dir: site/dist
+          adapter: project
+          output-dir: site-dist
           target: workers
           probe-redirect: https://avarok.net/projects.json
           project-name: vortex-site
@@ -81,21 +73,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-      - name: Install the site generator (marked, smol-toml and the self-hosted fonts)
-        run: npm ci --prefix site --no-audit --no-fund --ignore-scripts
-      - name: Site generator tests
-        run: npm test --prefix site
       - name: GeoHarness (dry run, deploy false)
         id: geoharness
         uses: Avarok-Cybersecurity/geoharness@85ccc0f1ab0dc9bb8737c09ab8b7056756bb1ee6 # main (project sites, PR #23; certificate fix, PR #24)
         with:
           site-path: .
-          adapter: command
-          build-command: node site/build.mjs
-          output-dir: site/dist
+          adapter: project
+          output-dir: site-dist
           target: workers
           probe-redirect: https://avarok.net/projects.json
           project-name: vortex-site
