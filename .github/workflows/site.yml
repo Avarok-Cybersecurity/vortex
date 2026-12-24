@@ -41,7 +41,7 @@ jobs:
         run: npm test --prefix site
       - name: GeoHarness (deploy)
         id: geoharness
-        uses: Avarok-Cybersecurity/geoharness@f8ace11b8597994948832a87c8cee78b3600469e # main (every site on a zone shares one Compression Rule, PR #21)
+        uses: Avarok-Cybersecurity/geoharness@85ccc0f1ab0dc9bb8737c09ab8b7056756bb1ee6 # main (project sites, PR #23; certificate fix, PR #24)
         with:
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -50,6 +50,7 @@ jobs:
           build-command: node site/build.mjs
           output-dir: site/dist
           target: workers
+          probe-redirect: https://avarok.net/projects.json
           project-name: vortex-site
           domains: vortex.avarok.net
           lighthouse: "true"
@@ -89,13 +90,14 @@ jobs:
         run: npm test --prefix site
       - name: GeoHarness (dry run, deploy false)
         id: geoharness
-        uses: Avarok-Cybersecurity/geoharness@f8ace11b8597994948832a87c8cee78b3600469e # main (every site on a zone shares one Compression Rule, PR #21)
+        uses: Avarok-Cybersecurity/geoharness@85ccc0f1ab0dc9bb8737c09ab8b7056756bb1ee6 # main (project sites, PR #23; certificate fix, PR #24)
         with:
           site-path: .
           adapter: command
           build-command: node site/build.mjs
           output-dir: site/dist
           target: workers
+          probe-redirect: https://avarok.net/projects.json
           project-name: vortex-site
           domains: vortex.avarok.net
           lighthouse: "true"
