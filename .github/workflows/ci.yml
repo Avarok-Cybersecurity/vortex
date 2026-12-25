@@ -29,7 +29,8 @@ jobs:
           limit=250
           offenders=0
           checked=0
-          # Exempt: lockfiles, piscina's vendored suite (pinned, unmodified), raw results.
+          # Exempt: lockfiles, piscina's vendored suite (pinned, unmodified), raw results, and the
+          # site inputs generated from avarok-map (one line per value, edited only there).
           while IFS= read -r file; do
             checked=$((checked + 1))
             lines=$(wc -l < "$file" | tr -d '[:space:]')
@@ -38,7 +39,7 @@ jobs:
               offenders=$((offenders + 1))
             fi
           done < <(git ls-files -- . ':!Cargo.lock' ':!package-lock.json' \
-            ':!compat/piscina-5.3.2' ':!bench/results' ':!*.png')
+            ':!compat/piscina-5.3.2' ':!bench/results' ':!*.png' ':!.avarok/site.json')
           echo "checked ${checked} tracked file(s) against a ${limit}-line limit"
           if [ "$offenders" -gt 0 ]; then
             echo "${offenders} file(s) over the limit; split them along a real seam."
