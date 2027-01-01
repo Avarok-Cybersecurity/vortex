@@ -73,6 +73,8 @@ repetitions there (echo 270k to 381k).
 
 - No claim beyond the measured cells: one machine, one OS, one Node.js version, four
   workloads, 4 and 8 threads, library defaults.
+- With as many threads as CPUs the Rust core can be the slower one: 24.7k against 42.2k tasks/s on spin50 with 4 threads
+  on a 4-CPU GitHub runner (x86-64), 34.1k against 43.9k on arm64. The cause is not known yet.
 - The Rust core has no unsafe code; the WebAssembly binding around it has nine small unsafe
   blocks (raw pointers and the wait instructions). Reasons: docs/DESIGN.md.
 - Builds before commit 9a39534 had a lost wake-up in the main thread's completion wait

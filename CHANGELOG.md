@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- The speed is that of 0.1.1, measured side by side on two GitHub runners; the Rust core turned out slower than the default
+  core when there are as many threads as CPUs (README, "What this does not prove").
 - Every shown install line pins the exact version, and [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) counts the
   dependencies on all levels beside those of piscina. CI checks the pins.
 

@@ -73,9 +73,11 @@ function project (manager, kind) {
   return dir;
 }
 
-// A deprecation inside the optional package is its own; everything else that warns counts.
+// Alone, every warning counts. Beside the optional package, whose own packages may be deprecated,
+// only what is said about us or about peers counts.
+const PEER = /\bpeer\b|ERESOLVE|YN0002|YN0060|YN0086/i;
 const warnings = (text, strict) => text.split('\n').filter((line) =>
-  /\bwarn(ing)?\b|\bpeer\b|ERESOLVE|YN0002|YN0060|YN0086/i.test(line) && (strict || !/deprecated/i.test(line)));
+  PEER.test(line) || (/\bwarn(ing)?\b/i.test(line) && (strict || line.includes(manifest.name))));
 
 function check (manager, kind, specs) {
   const command = managerCommand(manager);

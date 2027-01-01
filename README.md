@@ -85,8 +85,7 @@ Change the import. Nothing else, unless you use `niceIncrement` (below).
 - **`core`** (vortex only, default `'js'`): `'rust'` runs the pool on the Rust/wasm core
   instead. Both implement the same memory layout and protocol
   ([docs/design/10-core-spec.md](docs/design/10-core-spec.md)); a differential test holds
-  them to byte-identical results. On the measured cells the Rust core was as fast or
-  faster, by up to 2× at 8 threads (below).
+  them to byte-identical results. On the M4 Pro the Rust core was up to 2× faster at 8 threads (below).
 - **Known differences** are listed, every one, in [docs/COMPAT.md](docs/COMPAT.md). The
   two most likely to matter: `maxThreads` is capped at 2047, and at most 4096 tasks are in
   flight at once (the default balancer never reaches that limit unless
@@ -158,10 +157,11 @@ node scripts/bench-charts.mjs bench/charts.json assets
 
 - **No "fastest" claim beyond these cells.** One machine (Apple M4 Pro), one OS (macOS), one
   Node.js version (22.23.3), four workloads, 4 and 8 threads, library defaults. Not
-  measured: Linux or x86, Node.js 20 or 24, payloads over 240 bytes beyond `obj`, transfer
-  lists, abortable tasks, custom balancers, `concurrentTasksPerWorker > 1`,
-  `atomics: 'async'`, many pools in one process, long mixed workloads.
+  measured against piscina: Linux or x86, Node.js 20 or 24, payloads over 240 bytes beyond `obj`, transfer lists, abortable
+  tasks, custom balancers, `concurrentTasksPerWorker > 1`, `atomics: 'async'`, many pools in one process, long mixed workloads.
 - **The WebAssembly binding has nine `unsafe` blocks** (raw pointers, wait instructions); the core has none ([why](docs/DESIGN.md)).
+- **With as many threads as CPUs, the Rust core can be the slower one**: on 4-CPU GitHub runners, `spin50` at 4 threads ran
+  at 24.7k tasks/s against 42.2k for the JS core (x86-64), 34.1k against 43.9k (arm64). The cause is not known yet.
 - **Most of the latest gain is one shim change, not the core.** Step by step: the Rust
   core's call-cost work took echo at 4 threads from 395k to 432k; waking the main thread
   by port message alone (no `Atomics.waitAsync`) took it to 686k and p99 from 28 to 11 µs.
@@ -212,8 +212,8 @@ piscina's own suite passes unmodified; the differences we know of are in
 threads), throughput was 1.3–5.2× piscina's, and p50 and p99 latency were the lowest of
 the pools measured. Nothing else has been measured.
 
-**Which core should I use?** Both pass the same suite. `core: 'rust'` was as fast or
-faster on every measured cell, up to 2× at 8 threads.
+**Which core should I use?** Both pass the same suite. `core: 'rust'` was up to 2× faster at 8 threads on 12 cores, and slower
+with as many threads as CPUs (above). When in doubt, keep the default.
 
 **Does it need Rust at runtime?** No. The core ships as a `.wasm` file inside `dist/`. Rust
 is needed only to build from source.
