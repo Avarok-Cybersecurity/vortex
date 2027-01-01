@@ -22,6 +22,7 @@
     }
   },
   "generated": "Generated from city.yaml in https://github.com/Avarok-Cybersecurity/avarok-map. Do not edit; open a pull request there.",
+  "generated_from": "4a9037ea0c84367e310f1be03a52503cb619be61",
   "identity": {
     "category": {
       "id": "performance",
@@ -137,6 +138,13 @@
       "name": "flintstack",
       "site": "https://flintstack.avarok.net",
       "tagline": "flame graphs"
+    },
+    {
+      "headline": "15.65× faster than hifitime 4.3.3 from the epoch of a satellite navigation record to its GPS week",
+      "id": "leaptick",
+      "name": "leaptick",
+      "site": "https://leaptick.avarok.net",
+      "tagline": "time scales and epochs"
     },
     {
       "headline": "LLM inference engine in pure Rust and CUDA, with an OpenAI-compatible server",
