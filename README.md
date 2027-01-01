@@ -18,8 +18,7 @@ and passes. MIT OR Apache-2.0.
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg?style=flat-square)](#license)
 [![node](https://img.shields.io/badge/node-%3E%3D20-339933.svg?style=flat-square)](#compatibility)
 [![piscina](https://img.shields.io/badge/piscina-5.3.2%20suite%20passing-2a78d6.svg?style=flat-square)](docs/COMPAT.md)
-[![dependencies](https://img.shields.io/badge/dependencies-0-3fd6a8.svg?style=flat-square)](docs/DEPENDENCIES.md)
-[![speed](https://img.shields.io/badge/up%20to%205.2%C3%97%20faster%20than-piscina-7aa7ff.svg?style=flat-square)](#benchmarks)
+[![dependencies](https://img.shields.io/badge/dependencies-0-3fd6a8.svg?style=flat-square)](docs/DEPENDENCIES.md) [![speed](https://img.shields.io/badge/up%20to%205.2%C3%97%20faster%20than-piscina-7aa7ff.svg?style=flat-square)](#benchmarks)
 
 [Quick start](#quick-start) &nbsp;·&nbsp;
 [Migrating from piscina](#migrating-from-piscina) &nbsp;·&nbsp;
@@ -79,11 +78,8 @@ Change the import. Nothing else, unless you use `niceIncrement` (below).
 ```
 
 - **The pin.** In package.json, write `"@avarok/vortex": "0.1.1"`. The pin is exact, so no later version reaches you before you choose it.
-- **piscina options are unchanged.** Same names, same defaults, same validation and the
-  same error messages; worker files written for piscina run as they are.
-- **`niceIncrement` needs one more package**, from the version after 0.1.1. If you use this option, also run
-  `npm install --save-exact @napi-rs/nice@1.1.1`. Without that package the constructor throws and says so; piscina
-  ignores the option. Everyone else installs [no other package](docs/DEPENDENCIES.md).
+- **piscina options are unchanged.** Same names, same defaults, same validation and the same error messages; worker files written for piscina run as they are.
+- **`niceIncrement` needs one more package**, from the version after 0.1.1. If you use this option, also run `npm install --save-exact @napi-rs/nice@1.1.1`. Without that package the constructor throws and says so; piscina ignores the option. Everyone else installs [no other package](docs/DEPENDENCIES.md).
 - **`spin`** (vortex only, default `true`): an idle worker spins briefly, adaptively and at
   most 50 µs, before it sleeps. `spin: false` turns that off.
 - **`core`** (vortex only, default `'js'`): `'rust'` runs the pool on the Rust/wasm core
