@@ -4,11 +4,7 @@
 //! die between any two instructions: no operation holds a lock, and every claim is a
 //! single compare-and-swap that also records the owner. See `docs/design/02-architecture.md`.
 #![cfg_attr(not(loom), no_std)]
-// `memory.atomic.wait32/notify` intrinsics are nightly-only; the toolchain is pinned.
-#![cfg_attr(
-    all(target_arch = "wasm32", target_feature = "atomics"),
-    feature(stdarch_wasm_atomic_wait)
-)]
+#![forbid(unsafe_code)]
 
 pub mod clock;
 pub mod dispatch;

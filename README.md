@@ -39,7 +39,7 @@ worker accounting live in one `SharedArrayBuffer`. Workers take tasks from their
 in shared memory, and small arguments and results (`undefined`, `null`, booleans, numbers,
 strings up to 240 UTF-8 bytes) never touch a `MessagePort`.
 
-**Status.** Version 0.1.1, [on npm](https://www.npmjs.com/package/@avarok/vortex). The shared-memory core
+**Status.** Version 0.2.0, [on npm](https://www.npmjs.com/package/@avarok/vortex). The shared-memory core
 comes in two implementations of one specification: plain JavaScript (the default) and Rust
 (`no_std`, no allocator, no locks) compiled to WebAssembly, chosen with `core: 'rust'`.
 piscina's suite passes on both, and every benchmark below is reported for both.
@@ -47,7 +47,7 @@ piscina's suite passes on both, and every benchmark below is reported for both.
 ## Quick start
 
 ```sh
-npm install --save-exact @avarok/vortex@0.1.1   # Node.js 20 or newer
+npm install --save-exact @avarok/vortex@0.2.0   # Node.js 20 or newer
 ```
 
 ```js
@@ -77,9 +77,9 @@ Change the import. Nothing else, unless you use `niceIncrement` (below).
 + import { Piscina } from '@avarok/vortex';
 ```
 
-- **The pin.** In package.json, write `"@avarok/vortex": "0.1.1"`. The pin is exact, so no later version reaches you before you choose it.
+- **The pin.** In package.json, write `"@avarok/vortex": "0.2.0"`. The pin is exact, so no later version reaches you before you choose it.
 - **piscina options are unchanged.** Same names, same defaults, same validation and the same error messages; worker files written for piscina run as they are.
-- **`niceIncrement` needs one more package**, from the version after 0.1.1. If you use this option, also run `npm install --save-exact @napi-rs/nice@1.1.1`. Without that package the constructor throws and says so; piscina ignores the option. Everyone else installs [no other package](docs/DEPENDENCIES.md).
+- **`niceIncrement` needs one more package**, from 0.2.0. If you use this option, also run `npm install --save-exact @napi-rs/nice@1.1.1`. Without that package the constructor throws and says so; piscina ignores the option. Everyone else installs [no other package](docs/DEPENDENCIES.md).
 - **`spin`** (vortex only, default `true`): an idle worker spins briefly, adaptively and at
   most 50 µs, before it sleeps. `spin: false` turns that off.
 - **`core`** (vortex only, default `'js'`): `'rust'` runs the pool on the Rust/wasm core
@@ -161,6 +161,7 @@ node scripts/bench-charts.mjs bench/charts.json assets
   measured: Linux or x86, Node.js 20 or 24, payloads over 240 bytes beyond `obj`, transfer
   lists, abortable tasks, custom balancers, `concurrentTasksPerWorker > 1`,
   `atomics: 'async'`, many pools in one process, long mixed workloads.
+- **The WebAssembly binding has nine `unsafe` blocks** (raw pointers, wait instructions); the core has none ([why](docs/DESIGN.md)).
 - **Most of the latest gain is one shim change, not the core.** Step by step: the Rust
   core's call-cost work took echo at 4 threads from 395k to 432k; waking the main thread
   by port message alone (no `Atomics.waitAsync`) took it to 686k and p99 from 28 to 11 µs.
@@ -220,8 +221,7 @@ is needed only to build from source.
 **How do I build it from source?** `npm ci && npm run build` in a clone. That needs the
 Rust toolchain pinned in `rust-toolchain.toml`, with the `wasm32-unknown-unknown` target.
 
-**Which Node.js versions?** 20 and newer (`engines`). The piscina suite has been run on
-20.20.2, 22.23.3 and 25.1.0.
+**Which Node.js versions?** 20 and newer (`engines`). The piscina suite has run on 20.20.2, 22.23.3 and 25.1.0.
 
 ## Contributing and security
 

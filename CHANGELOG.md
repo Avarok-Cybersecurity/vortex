@@ -7,18 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
 ### Added
 
 - Releases publish from GitHub Actions (`.github/workflows/release.yml`) with npm trusted
-  publishing and provenance, after the owner approves the `npm` environment; no npm token
-  is stored.
+  publishing and provenance, and only from a release tag; no npm token is stored.
+- CI installs the packed package with npm 10 and 11, pnpm, Yarn 1 and Yarn 4 (`scripts/check-install.mjs`), and measures
+  every change against the last release (`.github/workflows/bench.yml`).
 
 ### Changed
 
-- vortex installs no other package. `@napi-rs/nice`, which only the option `niceIncrement` uses, is no longer an optional
+- **vortex installs no other package; 0.1.1 brought at least 2.** `@napi-rs/nice`, which only the option `niceIncrement` uses, is no longer an optional
   dependency. **If you use `niceIncrement`, run `npm install --save-exact @napi-rs/nice@1.1.1`.** Without it,
   `new Piscina({ niceIncrement: 5 })` now throws an error that says so; before, the option had no effect and there was no
   error. If you do not use the option, there is nothing to do.
+- The Rust core (`vortex-core`) forbids `unsafe` code. The nine `unsafe` blocks that WebAssembly needs are in the thin
+  binding around it (`docs/DESIGN.md`). Behaviour is the same.
 
 ### Documentation
 
@@ -104,6 +109,7 @@ First release, published to npm as `@avarok/vortex`.
   uses `eval`, a worker running a `while (true)` task can occasionally survive
   `terminate()`, so `destroy()` never settles (`docs/design/08-node-shim.md` §8.8).
 
-[Unreleased]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Avarok-Cybersecurity/vortex/releases/tag/v0.1.0

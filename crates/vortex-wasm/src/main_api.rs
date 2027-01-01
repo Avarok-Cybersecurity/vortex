@@ -1,7 +1,7 @@
 //! Exports called by the main thread only.
 
+use crate::futex::WasmFutex;
 use crate::region::{self, core_at};
-use vortex_core::futex::WasmFutex;
 use vortex_core::layout::Config;
 use vortex_core::slot::{CancelOutcome, State, Ticket};
 

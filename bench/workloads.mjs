@@ -5,5 +5,7 @@ export const WORKLOADS = {
   obj: { fn: 'obj', kind: 'throughput', tasks: 100000, window: 1024, warmup: 5000 },
   spin50: { fn: 'spin50', kind: 'throughput', tasks: 40000, window: 1024, warmup: 2000 },
   // Latency: one task at a time, round trip per task.
-  latency: { fn: 'echo', kind: 'latency', tasks: 20000, warmup: 2000 }
+  latency: { fn: 'echo', kind: 'latency', tasks: 20000, warmup: 2000 },
+  // Start: a new pool per sample, until its first result, then closed.
+  start: { fn: 'echo', kind: 'start', tasks: 60, warmup: 10 }
 };

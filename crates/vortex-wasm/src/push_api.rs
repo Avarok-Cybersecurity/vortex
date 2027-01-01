@@ -1,9 +1,9 @@
 //! Push-mode exports (the main thread chooses each task's worker).
 
+use crate::futex::WasmFutex;
 use crate::region::core_at;
 use crate::worker_api::{EMPTY, INELIGIBLE};
 use vortex_core::dispatch::Pop;
-use vortex_core::futex::WasmFutex;
 use vortex_core::pool::Completion;
 use vortex_core::slot::Ticket;
 use vortex_core::slot_stage::Unstage;

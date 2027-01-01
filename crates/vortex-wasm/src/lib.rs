@@ -2,7 +2,14 @@
 //! address; per-thread state lives in JS, never in wasm statics (statics are in shared
 //! memory and would be shared by every thread).
 #![cfg_attr(target_arch = "wasm32", no_std)]
+// `memory.atomic.wait32/notify` intrinsics are nightly-only; the toolchain is pinned.
+#![cfg_attr(
+    all(target_arch = "wasm32", target_feature = "atomics"),
+    feature(stdarch_wasm_atomic_wait)
+)]
 
+#[cfg(all(target_arch = "wasm32", target_feature = "atomics"))]
+mod futex;
 #[cfg(target_arch = "wasm32")]
 mod main_api;
 #[cfg(target_arch = "wasm32")]

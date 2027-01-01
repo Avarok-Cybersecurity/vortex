@@ -45,4 +45,9 @@ unmodified). Behaviour differences: [COMPAT.md](COMPAT.md).
 - Values move through a fast shared-memory lane when exactness against
   `structuredClone` is proven, otherwise through `postMessage`, which is also the only
   lane for transfers and `SharedArrayBuffer`.
+- exception (unsafe): `crates/vortex-wasm`, the WebAssembly binding, has nine `unsafe` blocks; `crates/vortex-core` forbids
+  them. Three call the wait and wake instructions, which take a raw pointer; six turn the region's address, which
+  JavaScript passes as a number, into views of shared memory or read and write its result list. The language offers no safe
+  form of either. Each block states its reason, and `tests-node/smoke.mjs` runs them in real worker threads. The default
+  core is plain JavaScript and uses none of this.
 - Every performance claim is measured with machine load beside the number.
