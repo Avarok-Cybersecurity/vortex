@@ -75,7 +75,7 @@ wasm-bindgen's threads setup) would deadlock every thread forever. So:
 | Transfer of `ArrayBuffer`/`MessagePort`, `SharedArrayBuffer` arguments, `move()` | Only `postMessage` can detach/transfer or share a SAB by reference. These go through a per-worker `MessageChannel` side lane, keyed by slot id. |
 | Main-thread waiting | The main thread must never block; `Atomics.waitAsync` (JS) is the only non-blocking wait on shared memory. |
 | Custom `taskQueue` and `loadBalancer` | They are user JS callbacks by definition. |
-| `niceIncrement` | Uses the optional native `@napi-rs/nice`, as piscina does. |
+| `niceIncrement` | Uses the native `@napi-rs/nice`, which the user installs; without it the option is refused (`js/src/nice.ts`). |
 
 Target size of the JS shim: under 1 000 lines total, every file ≤ 250 lines.
 

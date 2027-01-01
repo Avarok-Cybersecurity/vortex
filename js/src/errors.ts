@@ -9,5 +9,9 @@ export const Errors = {
   CloseTimeout: (): Error => new Error('Close operation timed out'),
   WorkerExited: (code: number): Error => new Error(`worker exited with code: ${code}`),
   NoHandler: (filename: string): Error =>
-    new Error(`No handler function exported from ${filename}`)
+    new Error(`No handler function exported from ${filename}`),
+  // vortex only: piscina ignores the option when the package is missing.
+  NiceNotInstalled: (spec: string, cause: unknown): Error => new Error(
+    `options.niceIncrement needs the package ${spec.slice(0, spec.lastIndexOf('@'))}, which could not be loaded. ` +
+    `Install it (npm install --save-exact ${spec}) or leave niceIncrement out.`, { cause })
 };

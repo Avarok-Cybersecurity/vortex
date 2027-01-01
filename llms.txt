@@ -15,10 +15,14 @@ Node.js: 20 or newer
 
 ## Migrating from piscina
 
-Change the import; nothing else.
+Change the import; nothing else, unless you use the option niceIncrement.
 
     const Piscina = require('@avarok/vortex');   // was require('piscina')
     import { Piscina } from '@avarok/vortex';     // was from 'piscina'
+
+The option niceIncrement needs the package @napi-rs/nice, from the version after 0.1.1:
+`npm install --save-exact @napi-rs/nice@1.1.1`. Without it the constructor throws. vortex itself
+installs no other package (0.1.1: at least 2; piscina 5.3.2: at least 2); docs/DEPENDENCIES.md.
 
 piscina options are unchanged: same names, defaults, validation and error messages. vortex
 adds two options: `spin` (boolean, default true): an idle worker spins adaptively, at most

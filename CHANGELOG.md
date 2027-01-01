@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   publishing and provenance, after the owner approves the `npm` environment; no npm token
   is stored.
 
+### Changed
+
+- vortex installs no other package. `@napi-rs/nice`, which only the option `niceIncrement` uses, is no longer an optional
+  dependency. **If you use `niceIncrement`, run `npm install --save-exact @napi-rs/nice@1.1.1`.** Without it,
+  `new Piscina({ niceIncrement: 5 })` now throws an error that says so; before, the option had no effect and there was no
+  error. If you do not use the option, there is nothing to do.
+
 ### Documentation
 
 - Every shown install line pins the exact version, and [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) counts the

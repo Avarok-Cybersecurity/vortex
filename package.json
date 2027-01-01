@@ -59,6 +59,7 @@
     "test:js": "node --test --test-concurrency=4 js/test/*.test.mjs"
   },
   "devDependencies": {
+    "@napi-rs/nice": "1.1.1",
     "@types/concat-stream": "2.0.3",
     "@types/node": "22.19.1",
     "concat-stream": "2.0.0",
@@ -68,8 +69,10 @@
     "typescript": "5.8.3",
     "workerpool": "10.0.3"
   },
-  "optionalDependencies": {
-    "@napi-rs/nice": "1.1.1"
+  "peerDependenciesMeta": {
+    "@napi-rs/nice": {
+      "optional": true
+    }
   },
   "publishConfig": {
     "access": "public"

@@ -1,22 +1,31 @@
 # Dependencies
 
-Every other package that reaches your machine with vortex 0.1.1: all levels, what npm installs and
-what is built into the files, 64-bit Linux. Both counted in the same way on 1 January 2027:
+vortex installs no other package. This counts everything that reaches your machine with it: all levels, what npm installs
+and what is built into the files, 64-bit Linux, counted in the same way on 31 December 2026:
 
 | | packages besides itself |
 |---|---:|
+| vortex, from the version after 0.1.1 | 0 |
 | vortex 0.1.1 | 2 or more |
 | piscina 5.3.2 | 2 or more |
 
-The same two packages in both. What is compiled into the second one is not published, so both numbers are lower bounds.
-vortex's own WebAssembly holds no other package.
+The two packages are `@napi-rs/nice` and its compiled library. What is compiled into that library is not published, so
+both numbers above 0 are lower bounds. vortex's own WebAssembly holds no other package.
 
-| Package | What it does here | Contains | Published by |
-|---|---|---|---|
-| `@napi-rs/nice` 1.1.1 | Sets a worker thread's priority, for the option `niceIncrement` | JavaScript that loads the next one | napi-rs |
-| `@napi-rs/nice-linux-x64-gnu` 1.1.1 | The same, compiled for this system; npm picks one per system | a compiled Rust library | napi-rs |
+## If you use `niceIncrement`
 
-Both are optional: without them every other option works, as in piscina.
+That option sets the priority of the worker threads, which Node.js cannot do by itself. `@napi-rs/nice`, published by
+napi-rs, does it, and you install it yourself:
 
-An exact pin (`"@avarok/vortex": "0.1.1"`) means that no later version reaches you before you choose it. It does not fix
-vortex's own dependencies; your lock file does, and vortex itself pins `@napi-rs/nice` exactly.
+```sh
+npm install --save-exact @napi-rs/nice@1.1.1
+```
+
+Without it, `new Piscina({ niceIncrement: 5 })` throws an error that names the package and this command. Every other
+option works without it. vortex is tested with the version above. `package.json` names the package as an optional peer
+without a version range (`peerDependenciesMeta`), so that pnpm and Yarn let vortex load it, and so that npm does not
+refuse a project that has another version for its own use.
+
+## The pin
+
+An exact pin (`"@avarok/vortex": "0.1.1"`) means that no later version reaches you before you choose it.

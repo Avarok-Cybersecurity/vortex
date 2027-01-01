@@ -11,6 +11,7 @@ import { commonState, isTransferable, markMovable, withNullPrototype, type Trans
 import { ArrayTaskQueue } from './queue/array_queue';
 import { FixedQueue } from './queue/fixed_queue';
 import type { TransferList, TransferListItem } from './queue/task_info';
+import { requireNiceFor } from './nice';
 import { runTask } from './pool/admission';
 import { close, destroy } from './pool/shutdown';
 import { ThreadPool } from './pool/thread_pool';
@@ -36,7 +37,9 @@ export default class Piscina<T = unknown, R = unknown> extends EventEmitterAsync
     const opts = withNullPrototype(options);
     super(withNullPrototype(opts as object, { name: 'Piscina' }));
     validateOptions(opts);
-    this.#pool = new ThreadPool(this, fillOptions(opts));
+    const filled = fillOptions(opts);
+    requireNiceFor(filled.niceIncrement);
+    this.#pool = new ThreadPool(this, filled);
   }
 
   run (task: T, options: RunOptions = runDefaults): Promise<R> {
