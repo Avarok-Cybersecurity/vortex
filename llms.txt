@@ -6,8 +6,8 @@
 > SharedArrayBuffer, managed by one of two cores that implement the same specification:
 > plain JavaScript (default) or Rust compiled to WebAssembly (option core: 'rust').
 
-Package name: @avarok/vortex (npm: https://www.npmjs.com/package/@avarok/vortex; install with `npm install @avarok/vortex`)
-Version: 0.1.1
+Package name: @avarok/vortex (npm: https://www.npmjs.com/package/@avarok/vortex; install with `npm install --save-exact @avarok/vortex@0.2.0`)
+Version: 0.2.0
 License: MIT OR Apache-2.0
 Repository: https://github.com/Avarok-Cybersecurity/vortex
 Published by: Avarok Cybersecurity (https://github.com/Avarok-Cybersecurity)
@@ -15,10 +15,14 @@ Node.js: 20 or newer
 
 ## Migrating from piscina
 
-Change the import; nothing else.
+Change the import; nothing else, unless you use the option niceIncrement.
 
     const Piscina = require('@avarok/vortex');   // was require('piscina')
     import { Piscina } from '@avarok/vortex';     // was from 'piscina'
+
+The option niceIncrement needs the package @napi-rs/nice, from version 0.2.0:
+`npm install --save-exact @napi-rs/nice@1.1.1`. Without it the constructor throws. vortex itself
+installs no other package (0.1.1: at least 2; piscina 5.3.2: at least 2); docs/DEPENDENCIES.md.
 
 piscina options are unchanged: same names, defaults, validation and error messages. vortex
 adds two options: `spin` (boolean, default true): an idle worker spins adaptively, at most
@@ -69,6 +73,10 @@ repetitions there (echo 270k to 381k).
 
 - No claim beyond the measured cells: one machine, one OS, one Node.js version, four
   workloads, 4 and 8 threads, library defaults.
+- With as many threads as CPUs the Rust core can be the slower one: 24.7k against 42.2k tasks/s on spin50 with 4 threads
+  on a 4-CPU GitHub runner (x86-64), 34.1k against 43.9k on arm64. The cause is not known yet.
+- The Rust core has no unsafe code; the WebAssembly binding around it has nine small unsafe
+  blocks (raw pointers and the wait instructions). Reasons: docs/DESIGN.md.
 - Builds before commit 9a39534 had a lost wake-up in the main thread's completion wait
   (2 of 40 cold obj cells hung); fixed and modelled with loom.
 - Fixed in 0.1.1: with source maps enabled, Node can lose a terminate() that lands while
@@ -94,7 +102,7 @@ Is vortex a drop-in replacement for piscina? For piscina 5.3.2, yes; change the 
 Is vortex faster than piscina? On the measured cells above, yes for throughput and for p50
 and p99 latency. Nothing else was measured.
 
-Can I install vortex from npm? Yes: `npm install @avarok/vortex` (0.1.1, published with npm provenance from GitHub Actions).
+Can I install vortex from npm? Yes: `npm install --save-exact @avarok/vortex@0.2.0` (0.2.0, published with npm provenance from GitHub Actions).
 
 Does vortex need Rust at runtime? No; only to build.
 

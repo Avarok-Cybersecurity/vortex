@@ -55,6 +55,8 @@ mainSelector = "main"
 "/" = ["README.md"]
 "/docs/" = ["docs/*.md", "docs/design/*.md"]
 "/docs/compat/" = ["docs/COMPAT.md"]
+"/docs/dependencies/" = ["docs/DEPENDENCIES.md"]
+"/docs/announcing-0.2.0/" = ["docs/announcing-0.2.0.md"]
 "/docs/announcing-0.1.1/" = ["docs/announcing-0.1.1.md"]
 "/docs/design/" = ["docs/DESIGN.md"]
 "/docs/design/01-interface/" = ["docs/design/01-interface.md"]
@@ -82,7 +84,7 @@ routes = ["/"]
 
 [[llms.sections]]
 title = "Announcements"
-routes = ["/docs/announcing-0.1.1/"]
+routes = ["/docs/announcing-0.2.0/", "/docs/announcing-0.1.1/"]
 
 [[llms.sections]]
 title = "Docs"

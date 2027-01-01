@@ -1,0 +1,37 @@
+name: Bench
+
+# Measures this tree against the last release on GitHub's runners, when the code or the benchmark
+# changes. The job summary holds the table and the log the raw lines. Shared runners are noisy:
+# the last column shows how much two runs of the released package differ.
+
+on:
+  pull_request:
+    paths: ["js/src/**", "crates/vortex-core/**", "crates/vortex-wasm/**", "bench/**", ".github/workflows/bench.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: speed on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm run build
+      - run: node bench/compare.mjs 0.1.1 9 2,4 "$RUNNER_TEMP/compare.jsonl" | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: cat "$RUNNER_TEMP/compare.jsonl"

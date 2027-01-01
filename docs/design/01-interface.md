@@ -52,7 +52,7 @@ re-exports so those tests run unmodified; they are not promised as public API.
 | `env` | Worker `env` (incl. `SHARE_ENV`) | none | none |
 | `workerData` | any (cloned once per worker) | none | none |
 | `taskQueue` | object with `size`, `shift`, `remove`, `push` (`unshift` optional) | `FixedQueue` (internal); `ArrayTaskQueue` in `options` view | TypeError |
-| `niceIncrement` | number (≥ 0 off Windows; uses optional `@napi-rs/nice`) | `0` | TypeError |
+| `niceIncrement` | number (≥ 0 off Windows; needs `@napi-rs/nice`, installed by the user) | `0` | TypeError |
 | `trackUnmanagedFds` | boolean | `true` | TypeError |
 | `closeTimeout` | number ≥ 0 ms | `30000` | TypeError |
 | `recordTiming` | boolean | `true` | none |

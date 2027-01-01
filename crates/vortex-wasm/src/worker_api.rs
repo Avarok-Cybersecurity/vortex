@@ -1,8 +1,8 @@
 //! Exports called by worker threads.
 
+use crate::futex::WasmFutex;
 use crate::region::core_at;
 use vortex_core::dispatch::Pop;
-use vortex_core::futex::WasmFutex;
 use vortex_core::slot::Ticket;
 
 pub const EMPTY: u32 = u32::MAX;
