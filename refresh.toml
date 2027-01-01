@@ -27,7 +27,7 @@ homeCards = ["How it works", "What this does not prove"]
 programmingLanguage = ["TypeScript", "JavaScript", "Rust", "WebAssembly"]
 applicationSubCategory = "Node.js library"
 
-# The install command is derived from the manifest (npm i @avarok/vortex). The hero's text: the
+# The install command is derived from the manifest. The hero's text: the
 # headline and lede may use {replaces.name} (shown in the brand colour) and {stat1}..{stat3}, the
 # derived stat values below. actions: one or two buttons (the first is the primary one); href
 # placeholders as in nav. migration: the install card's code box. "- " and "+ " lines must be lines

@@ -6,7 +6,7 @@ By [Thomas Braun](https://thomaspbraun.com), founder of Avarok Cybersecurity and
 
 vortex is a Node.js worker thread pool with piscina's public interface: the same `run()`,
 `close()`, `destroy()`, options, events and error messages. piscina's own test suite runs
-against it unmodified and passes. Install it with `npm install @avarok/vortex`
+against it unmodified and passes. Install it with `npm install --save-exact @avarok/vortex@0.1.1`
 ([npm](https://www.npmjs.com/package/@avarok/vortex)); it needs Node.js 20 or newer and is
 licensed MIT OR Apache-2.0. Release 0.1.1 fixes a `destroy()` hang that 0.1.0 could hit when
 source maps were enabled.

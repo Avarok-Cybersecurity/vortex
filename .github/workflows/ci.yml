@@ -22,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Every shown install line pins this version exactly
+        run: bash scripts/check-pins.sh
       - name: Check that no tracked source or doc file exceeds 250 lines
         shell: bash
         run: |

@@ -47,7 +47,7 @@ piscina's suite passes on both, and every benchmark below is reported for both.
 ## Quick start
 
 ```sh
-npm install @avarok/vortex   # Node.js 20 or newer
+npm install --save-exact @avarok/vortex@0.1.1   # Node.js 20 or newer
 ```
 
 ```js
@@ -72,13 +72,12 @@ Change the import. Nothing else.
 ```diff
 - const Piscina = require('piscina');
 + const Piscina = require('@avarok/vortex');
-```
 
-```diff
 - import { Piscina } from 'piscina';
 + import { Piscina } from '@avarok/vortex';
 ```
 
+- **The pin.** In package.json, write `"@avarok/vortex": "0.1.1"`. The pin is exact, so no later version reaches you before you choose it.
 - **piscina options are unchanged.** Same names, same defaults, same validation and the
   same error messages; worker files written for piscina run as they are.
 - **`spin`** (vortex only, default `true`): an idle worker spins briefly, adaptively and at
@@ -152,6 +151,7 @@ node scripts/bench-charts.mjs bench/charts.json assets
 | API | piscina 5.3.2's, tested by piscina's suite | its own | piscina-like, not identical | its own |
 | Version measured | 0.1.0 (pre-release) | 5.3.2 | 2.2.0 | 10.0.3 |
 | Licence | MIT OR Apache-2.0 | MIT | MIT | Apache-2.0 |
+| [dependencies](docs/DEPENDENCIES.md), all levels | at least 2 | at least 2 | 0 | 0 |
 | Task transport | shared-memory slots for small values, `postMessage` otherwise | `postMessage` | `postMessage` | `postMessage` |
 
 ## What this does not prove

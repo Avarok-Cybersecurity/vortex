@@ -6,7 +6,7 @@
 > SharedArrayBuffer, managed by one of two cores that implement the same specification:
 > plain JavaScript (default) or Rust compiled to WebAssembly (option core: 'rust').
 
-Package name: @avarok/vortex (npm: https://www.npmjs.com/package/@avarok/vortex; install with `npm install @avarok/vortex`)
+Package name: @avarok/vortex (npm: https://www.npmjs.com/package/@avarok/vortex; install with `npm install --save-exact @avarok/vortex@0.1.1`)
 Version: 0.1.1
 License: MIT OR Apache-2.0
 Repository: https://github.com/Avarok-Cybersecurity/vortex
@@ -94,7 +94,7 @@ Is vortex a drop-in replacement for piscina? For piscina 5.3.2, yes; change the 
 Is vortex faster than piscina? On the measured cells above, yes for throughput and for p50
 and p99 latency. Nothing else was measured.
 
-Can I install vortex from npm? Yes: `npm install @avarok/vortex` (0.1.1, published with npm provenance from GitHub Actions).
+Can I install vortex from npm? Yes: `npm install --save-exact @avarok/vortex@0.1.1` (0.1.1, published with npm provenance from GitHub Actions).
 
 Does vortex need Rust at runtime? No; only to build.
 

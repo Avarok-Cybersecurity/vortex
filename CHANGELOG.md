@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   publishing and provenance, after the owner approves the `npm` environment; no npm token
   is stored.
 
+### Documentation
+
+- Every shown install line pins the exact version, and [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) counts the
+  dependencies on all levels beside those of piscina. CI checks the pins.
+
 ## [0.1.1] - 2026-11-29
 
 ### Fixed
