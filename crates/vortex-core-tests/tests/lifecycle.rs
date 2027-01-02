@@ -168,3 +168,24 @@ fn invalid_configs_are_refused() {
         Err(ConfigError::SlotBytes)
     );
 }
+
+#[test]
+fn cancelling_behind_a_queued_task_never_fills_the_ring() {
+    let region = Region::new(config(2, 1));
+    let core = region.core();
+    core.init();
+    let f = BlockingFutex::new();
+    let first = core.reserve().unwrap();
+    core.publish(first, 0, 0, &f);
+    for _ in 0..100 {
+        let Ok(t) = core.reserve() else { break };
+        core.publish(t, 0, 0, &f);
+        assert_eq!(core.cancel(t), CancelOutcome::Cancelled);
+    }
+    assert_eq!(core.take(0, false, 1), Pop::Claimed(first));
+    assert_eq!(core.take(0, false, 1), Pop::Empty);
+    assert!(
+        core.reserve().is_ok(),
+        "room again once the first task is taken"
+    );
+}

@@ -43,7 +43,7 @@ function anyWorkerHasRoom (pool: ThreadPool): boolean {
   return false;
 }
 
-function distributeQueued (pool: ThreadPool): void {
+export function distributeQueued (pool: ThreadPool): void {
   if (pool.prefetch && pool.workers.size >= pool.options.maxThreads && !anyWorkerHasRoom(pool)) return;
   let workers: PiscinaWorker[] | null = null;
   while (pool.taskQueue.size > 0 || pool.skipQueue.length > 0) {

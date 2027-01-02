@@ -83,6 +83,18 @@ impl<'a> Dispatch<'a> {
             .wrapping_sub(self.head.load(Ordering::Acquire))
     }
 
+    /// Main thread: whether the ring has room for as many entries as there are slots,
+    /// passing entries of cancelled tasks at its head if need be. Asked before each slot
+    /// is reserved, it leaves room for every task reserved and not yet published.
+    pub fn has_room(&self, slots: &SlotTable<'_>) -> bool {
+        let limit = self.ring.len() - slots.len();
+        if self.len() as usize <= limit {
+            return true;
+        }
+        self.skip_dead(slots);
+        self.len() as usize <= limit
+    }
+
     /// Main thread: move `head` past entries whose task is no longer queued.
     pub fn skip_dead(&self, slots: &SlotTable<'_>) {
         loop {

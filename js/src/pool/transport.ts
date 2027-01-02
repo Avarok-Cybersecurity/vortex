@@ -18,8 +18,8 @@ export interface TicketOwner {
 
 export interface Completed { error: unknown, result: unknown }
 
-const STATE_RUNNING = 2;
-const STATE_STAGED = 5;
+/** `vortex_recover`'s code for a completed task whose result is not delivered yet. */
+const STATE_DONE = 3;
 
 export class Transport {
   readonly region: Region;
@@ -29,9 +29,13 @@ export class Transport {
   readonly #names = new Map<string, number>();
   #lastName: { filename: string, name: string, id: number } | null = null;
   readonly #owners = new Map<number, TicketOwner>();
+  /** The withdrawn ticket a worker record has not passed yet; it keeps its slot. */
+  readonly #withdrawn = new Map<number, number>();
   readonly #i32: Int32Array;
   readonly #outIndex: number;
   #armed = false;
+  /** The last `reserve` found no slot: a task may wait for one to be released. */
+  starved = false;
   /** A MSG_WAKE was read off a port while results were being taken (worker_info). */
   #wakeSeen = false;
 
@@ -77,13 +81,14 @@ export class Transport {
 
   /** After the record's worker exited: frees the slots it still held, then the record. */
   releaseRecord (record: number): void {
+    this.#withdrawn.delete(record);
     const n = u32(this.v.vortex_recover(this.base, record));
     const out = u32(this.v.vortex_out(this.base)) >>> 2;
     const lost: number[] = [];
     for (let i = 0; i < n; i++) {
       // Done-but-undelivered slots are still in the completion set; drain frees them.
       const state = u32(this.#i32[out + 2 * i + 1]!);
-      if (state === STATE_RUNNING || state === STATE_STAGED) lost.push(u32(this.#i32[out + 2 * i]!));
+      if (state !== STATE_DONE) lost.push(u32(this.#i32[out + 2 * i]!));
     }
     for (const ticket of lost) this.release(ticket);
     this.#freeRecords.push(record);
@@ -105,7 +110,21 @@ export class Transport {
 
   reserve (): number | null {
     const ticket = u32(this.v.vortex_reserve(this.base));
-    return ticket === NO_SLOT ? null : ticket;
+    this.starved = ticket === NO_SLOT;
+    if (!this.starved) return ticket;
+    let released = false;
+    for (const record of [...this.#withdrawn.keys()]) released = this.canStage(record) || released;
+    return released ? this.reserve() : null;
+  }
+
+  /** Whether a slot may be staged for this record: not while a ticket taken back from it is
+   * still in its inbox, where it holds a slot until the worker looks. */
+  canStage (record: number): boolean {
+    const ticket = this.#withdrawn.get(record);
+    if (ticket === undefined) return true;
+    if (u32(this.v.vortex_reclaim(this.base, ticket, record)) === 0) return false;
+    this.#withdrawn.delete(record);
+    return true;
   }
 
   /** Hands a written slot to a worker record; `owner` receives its completion. */
@@ -122,10 +141,11 @@ export class Transport {
     this.#arm();
   }
 
-  /** Takes a staged slot back. True: withdrawn and released; false: the worker started it. */
+  /** Takes a staged slot back. True: withdrawn; false: the worker started it. */
   unstage (ticket: number, record: number): boolean {
     if (u32(this.v.vortex_unstage(this.base, ticket, record)) === 0) return false;
     this.#owners.delete(ticket);
+    this.#withdrawn.set(record, ticket);
     return true;
   }
 

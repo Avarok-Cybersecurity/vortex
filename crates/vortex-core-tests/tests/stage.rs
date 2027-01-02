@@ -40,9 +40,12 @@ fn a_withdrawn_task_is_skipped_and_its_slot_reused() {
     let t = core.reserve().unwrap();
     core.stage(t, 0, 0, &f);
     assert_eq!(core.unstage(t, 0), Unstage::Withdrawn);
-    let again = core.reserve().expect("withdrawal releases the slot");
-    assert_eq!(again.slot(), t.slot());
+    assert!(!core.reclaim(t, 0), "its ticket is still in the inbox");
+    assert!(core.reserve().is_err(), "so it still holds its slot");
     assert_eq!(core.next_assigned(0, false), Pop::Empty);
+    assert!(core.reclaim(t, 0), "the worker has passed it");
+    let again = core.reserve().expect("reclaiming releases the slot");
+    assert_eq!(again.slot(), t.slot());
 }
 
 #[test]
@@ -72,4 +75,43 @@ fn recovery_reports_a_dead_workers_unclaimed_staged_task() {
     let mut seen = vec![];
     core.recover(0, &f, |x, s| seen.push((x, s)));
     assert_eq!(seen, vec![(t, State::Staged)]);
+}
+
+#[test]
+fn recovery_reports_a_withdrawn_task_that_still_holds_its_slot() {
+    let region = Region::new(config(2, 1));
+    let core = region.core();
+    core.init();
+    let f = BlockingFutex::new();
+    let t = core.reserve().unwrap();
+    core.stage(t, 0, 0, &f);
+    assert_eq!(core.unstage(t, 0), Unstage::Withdrawn);
+    let mut seen = vec![];
+    core.recover(0, &f, |x, s| seen.push((x, s)));
+    assert_eq!(seen, vec![(t, State::Cancelled)]);
+    core.release(t);
+    assert_eq!(core.free.available(), 2);
+}
+
+#[test]
+fn taking_tasks_back_from_a_busy_worker_never_fills_its_inbox() {
+    let region = Region::new(config(4, 1));
+    let core = region.core();
+    core.init();
+    let f = BlockingFutex::new();
+    let long = core.reserve().unwrap();
+    core.assign(long, 0, 0, &f);
+    assert_eq!(core.next_assigned(0, false), Pop::Claimed(long));
+    let mut held = vec![];
+    for _ in 0..100 {
+        let Ok(t) = core.reserve() else { break };
+        core.stage(t, 0, 0, &f);
+        assert_eq!(core.unstage(t, 0), Unstage::Withdrawn);
+        held.push(t);
+    }
+    assert_eq!(held.len(), 3, "each holds one of the other slots");
+    assert!(held.iter().all(|&t| !core.reclaim(t, 0)));
+    assert_ne!(core.finish_assigned(0, long, 1, &f), Completion::WrittenOff);
+    assert_eq!(core.next_assigned(0, false), Pop::Empty);
+    assert!(held.iter().all(|&t| core.reclaim(t, 0)));
 }

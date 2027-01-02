@@ -39,7 +39,7 @@ pub struct Core<'a> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SubmitError {
-    /// Every slot is in use; the task stays in the caller's pending queue.
+    /// No slot can be given out now; the task stays in the caller's pending queue.
     NoSlot,
 }
 
@@ -110,9 +110,13 @@ impl<'a> Core<'a> {
 
     // ---- main thread ----
 
-    /// Publishes a task whose payload the caller has written (or will write before any
-    /// worker can claim it: see `reserve`/`publish`).
+    /// A free slot for a task, whose payload the caller writes before `publish`, `assign`
+    /// or `stage`. Refused also while entries of cancelled tasks crowd the ring: every
+    /// reserved slot has its place there.
     pub fn reserve(&self) -> Result<Ticket, SubmitError> {
+        if !self.dispatch.has_room(&self.slots) {
+            return Err(SubmitError::NoSlot);
+        }
         self.free.allocate(&self.slots).ok_or(SubmitError::NoSlot)
     }
 
@@ -121,7 +125,7 @@ impl<'a> Core<'a> {
         self.created_us[ticket.slot() as usize].store(now_us, Ordering::Relaxed);
         self.slots.publish(ticket, flags);
         if self.dispatch.push(&self.slots, ticket).is_err() {
-            unreachable!("ring capacity is twice the slot count and dead entries are skipped");
+            unreachable!("reserve leaves room in the ring for every slot");
         }
         self.parking.wake_one(futex);
     }
@@ -153,15 +157,19 @@ impl<'a> Core<'a> {
     }
 
     /// Main thread, after a worker's `'exit'`: reports every slot it owned (`Running`:
-    /// lost; `Done`: result complete but not yet delivered; `Staged`: never claimed), forgets its parked bit,
-    /// empties its inbox, and passes any queued work to another parked worker.
+    /// lost; `Done`: result complete but not yet delivered; `Staged`: never claimed;
+    /// `Cancelled`: withdrawn, not yet reclaimed), forgets its parked bit, empties its
+    /// inbox, and passes any queued work to another parked worker.
     pub fn recover(&self, worker: u32, futex: &impl Futex, mut f: impl FnMut(Ticket, State)) {
         self.parking.forget(worker);
         self.inboxes.reset(worker);
         for slot in 0..self.slots.len() as u16 {
             let w = self.slots.word(slot);
             if w.worker() == worker
-                && matches!(w.state(), State::Running | State::Done | State::Staged)
+                && matches!(
+                    w.state(),
+                    State::Running | State::Done | State::Staged | State::Cancelled
+                )
             {
                 f(Ticket::new(slot, w.generation()), w.state());
             }

@@ -193,3 +193,22 @@ obj, and the JS core varied widely there (echo 270k–381k); why the JS core fal
 at 8 threads has not been investigated. The calls that remain per task on the Rust core:
 `reserve`, `assign`, `next`, `finish_assigned` and, with `recordTiming`, two histogram
 records.
+
+## Linux runners, against piscina 5.3.2 and 5.4.0 (vortex 0.2.1)
+
+GitHub's 4-CPU runners, Node.js 22.24.0, median of 9 runs, 2 / 4 threads; above 1×, vortex is faster. piscina 5.4.0 and 5.3.2
+differ by less than 4 % in every cell, so the table gives 5.4.0.
+
+| workload | JS core, x86-64 | Rust core, x86-64 | JS core, arm64 | Rust core, arm64 |
+|---|---|---|---|---|
+| echo, tasks/s | 3.24× / 2.65× | 4.48× / 4.75× | 3.88× / 3.40× | 5.12× / 5.43× |
+| obj, tasks/s | 2.65× / 2.05× | 2.97× / 3.03× | 2.33× / 2.55× | 3.69× / 3.68× |
+| spin50, tasks/s | 1.74× / 1.33× | 1.76× / **0.91×** | 1.80× / 1.34× | 1.81× / **0.99×** |
+| latency p50 | 1.28× / 1.30× | 3.60× / 4.25× | 1.26× / 1.31× | 2.03× / 2.10× |
+| latency p99 | **0.83×** / **0.92×** | 1.59× / 1.74× | 1.03× / 1.04× | 1.64× / 1.66× |
+| start, to first result | **0.74×** / **0.72×** | **0.76×** / **0.76×** | **0.74×** / **0.70×** | **0.75×** / **0.73×** |
+
+vortex is behind in the bold cells: a pool starts more slowly, the JS core's p99 latency is worse on x86-64, and the Rust core
+loses `spin50` when there are as many threads as CPUs. In the same runs 0.2.1 was as fast as 0.2.0: 0.85–1.14×, where 0.2.0
+against itself gave 0.88–1.26×. Raw data: [`compare-0.2.1-github-x64.jsonl`](../../bench/results/compare-0.2.1-github-x64.jsonl),
+[`compare-0.2.1-github-arm64.jsonl`](../../bench/results/compare-0.2.1-github-arm64.jsonl).

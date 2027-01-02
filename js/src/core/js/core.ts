@@ -6,7 +6,7 @@ import { EMPTY, INELIGIBLE, NO_SLOT } from '../api';
 import { DONE_SEQ } from '../layout';
 import * as hist from './hist';
 import {
-  allocate, armMain, clearParked, drainDone, inboxHasWork, inboxPeek, inboxPop, inboxPush,
+  allocate, armMain, clearParked, drainDone, inboxHasWork, inboxHolds, inboxPeek, inboxPop, inboxPush,
   inboxReset, markDone, notifyMain, park, parkTimed, prepare, releaseSlot, ringEmpty, wake, wakeOne
 } from './parts';
 import { CANCELLED, DONE, RUNNING, STAGED, Views, genOf, invariant, stateOf, word, workerOf } from './views';
@@ -49,6 +49,14 @@ export class JsCore implements CoreApi {
     const staged = word(ticket >>> 16, worker, STAGED);
     const cancelled = word(ticket >>> 16, worker, CANCELLED);
     if (Atomics.compareExchange(v.w32, v.plan.states + (ticket & 0xFFFF), staged, cancelled) !== staged) return 0;
+    return 1;
+  }
+
+  vortex_reclaim (_base: number, ticket: number, worker: number): number {
+    const v = this.v;
+    const held = Atomics.load(v.w32, v.plan.states + (ticket & 0xFFFF));
+    invariant(held === word(ticket >>> 16, worker, CANCELLED), 'reclaimed a task that was not withdrawn');
+    if (inboxHolds(v, worker, ticket)) return 0;
     releaseSlot(v, ticket);
     return 1;
   }
@@ -82,7 +90,7 @@ export class JsCore implements CoreApi {
     for (let slot = 0; slot < v.plan.config.slots; slot++) {
       const w = Atomics.load(v.w32, v.plan.states + slot);
       const s = stateOf(w);
-      if (workerOf(w) === worker && (s === RUNNING || s === DONE || s === STAGED)) {
+      if (workerOf(w) === worker && (s === RUNNING || s === DONE || s === STAGED || s === CANCELLED)) {
         v.out[2 * n] = ((genOf(w) << 16) | slot) >>> 0;
         v.out[2 * n + 1] = s === DONE ? 3 : 2;
         n++;

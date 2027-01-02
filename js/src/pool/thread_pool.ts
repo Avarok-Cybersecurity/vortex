@@ -16,7 +16,7 @@ import { PiscinaHistogramHandler } from './histogram';
 import { AsynchronouslyCreatedResourcePool } from './resource';
 import { Transport } from './transport';
 import { WorkerInfo } from './worker_info';
-import { onWorkerAvailable } from './admission';
+import { distributeQueued, onWorkerAvailable } from './admission';
 import { prefetchApplies, promoteStaged, withdrawStaged } from './prefetch';
 
 const WORKER_ENTRY = resolve(__dirname, '..', 'worker.js');
@@ -147,6 +147,7 @@ export class ThreadPool {
     if (waiting !== -1) this.#awaitingRecord.splice(waiting, 1);
     if (info.record === null) return;
     this.transport.releaseRecord(info.record);
+    if (this.transport.starved && !this.destroying) distributeQueued(this);
     const next = this.#awaitingRecord.shift();
     if (next === undefined) return;
     const record = this.transport.takeRecord(this.options.workerHistogram);

@@ -2,8 +2,10 @@
 //! ring of tickets each. Used when the main thread chooses the worker for a task
 //! (piscina's balancer, default or custom).
 //!
-//! A worker can hold at most every slot, and each ring holds `capacity >= slots`
-//! entries, so a push never finds its ring full. A worker that dies leaves its ring
+//! A slot is not free while its ticket is in a ring (a withdrawn task keeps its slot until
+//! `Core::reclaim` finds the ticket gone), so the tickets in all rings are of different
+//! slots, and with `capacity >= slots` a push never finds its ring full. A worker that
+//! dies leaves its ring
 //! behind; the main thread resets it in `Core::recover`, after the worker's exit, before
 //! the index is reused.
 
@@ -57,6 +59,22 @@ impl<'a> Inboxes<'a> {
             return None;
         }
         Some(Ticket(self.cell(worker, head).load(Ordering::Relaxed)))
+    }
+
+    /// Main thread: whether `ticket` is still in `worker`'s ring. Only the main thread
+    /// writes cells, and the owner only moves the head forward, so once this is false it
+    /// stays false until the ticket is pushed again.
+    pub fn holds(&self, worker: u32, ticket: Ticket) -> bool {
+        let w = worker as usize;
+        let tail = self.tails[w].load(Ordering::Relaxed);
+        let mut at = self.heads[w].load(Ordering::Acquire);
+        while at != tail {
+            if self.cell(worker, at).load(Ordering::Relaxed) == ticket.0 {
+                return true;
+            }
+            at = at.wrapping_add(1);
+        }
+        false
     }
 
     pub fn has_work(&self, worker: u32) -> bool {

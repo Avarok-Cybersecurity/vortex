@@ -1,0 +1,41 @@
+name: Stress
+
+# Five minutes of mixed load on each Node version and core: a long task keeps one worker busy while
+# short ones are staged behind it and taken back, tasks are aborted, and workers die
+# (scripts/stress.mjs). Every task must settle, and none may run twice.
+
+on:
+  pull_request:
+    paths: ["js/src/**", "crates/vortex-core/**", "crates/vortex-wasm/**", "scripts/stress.mjs", ".github/workflows/stress.yml"]
+  schedule:
+    - cron: "37 4 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stress:
+    name: stress node ${{ matrix.node }}, ${{ matrix.core }} core
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["20", "22", "24"]
+        core: [js, rust]
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node --test js/test/taken-back.test.mjs
+      - run: node scripts/stress.mjs ${{ matrix.core }} 300 "$GITHUB_RUN_NUMBER"

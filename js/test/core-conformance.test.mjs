@@ -77,7 +77,8 @@ function step (cores, m, pick) {
     ['reserve', (a, b) => u(a.vortex_reserve(b)), (r) => { if (r !== EMPTY) m.reserved.push(r); }],
     ['assign', any(m.reserved), (t) => (a, b) => a.vortex_assign(b, t, w, 0), (t) => place(m, t, w, false)],
     ['stage', any(m.reserved), (t) => (a, b) => a.vortex_stage(b, t, w, 0), (t) => place(m, t, w, true)],
-    ['unstage', any(placedStaged), (t) => (a, b) => u(a.vortex_unstage(b, t, m.placed.get(t).w)), (t, r) => { if (r === 1) m.placed.delete(t); }],
+    ['unstage', any(placedStaged), (t) => (a, b) => u(a.vortex_unstage(b, t, m.placed.get(t).w)), (t, r) => { if (r === 1) { m.withdrawn.set(t, m.placed.get(t)); m.placed.delete(t); } }],
+    ['reclaim', any([...m.withdrawn.keys()]), (t) => (a, b) => u(a.vortex_reclaim(b, t, m.withdrawn.get(t).w)), (t, r) => { if (r === 1) m.withdrawn.delete(t); }],
     ['next', (a, b) => u(a.vortex_next(b, w, x % 2)), (r) => { if (r !== EMPTY && r !== INELIGIBLE) { m.placed.delete(r); m.running.set(r, w); } }],
     ['finish', any([...m.running.keys()]), (t) => (a, b) => u(a.vortex_finish_assigned(b, m.running.get(t), t, 3 + x, x % 3)), (t) => m.running.delete(t)],
     ['drain', (a, b, r) => {
@@ -94,7 +95,7 @@ function step (cores, m, pick) {
       const pairs = outWords(r, 2 * n);
       for (let k = 0; k < n; k++) if (pairs[2 * k + 1] === 2) a.vortex_release(b, pairs[2 * k]);
       return pairs.join(',');
-    }, () => { for (const map of [m.placed, m.running]) for (const [t, p] of map) if ((p.w ?? p) === w) map.delete(t); }],
+    }, () => { for (const map of [m.placed, m.running, m.withdrawn]) for (const [t, p] of map) if ((p.w ?? p) === w) map.delete(t); }],
     ['hist', (a, b) => { a.vortex_hist_record(b, x % 2, 1 + x, x % 5 === 0 ? 1 + (x % 3) : 0); return a.vortex_hist_percentile(b, 0, 50) + ':' + a.vortex_hist_count(b, 1) + ':' + a.vortex_hist_max(b, x % 2); }, () => {}]
   ];
   const [name, ...rest] = choices[pick(choices.length)];
@@ -122,7 +123,7 @@ function run (seed, c, steps) {
   const cores = ['js', 'rust'].map((kind) => ({ ...createRegion(kind, c), config: c }));
   const next = rng(seed);
   const pick = (n) => Math.floor(next() * n);
-  const m = { workers: c.workers, reserved: [], placed: new Map(), running: new Map() };
+  const m = { workers: c.workers, reserved: [], placed: new Map(), withdrawn: new Map(), running: new Map() };
   let done = 0;
   while (done < steps) {
     const s = step(cores, m, pick);

@@ -8,7 +8,8 @@ use crate::sync::Ordering;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unstage {
-    /// Taken back before the worker claimed it; the slot is the caller's to release.
+    /// Taken back before the worker claimed it. Its ticket may still be in the worker's
+    /// inbox, so the slot stays taken until `Core::reclaim` releases it.
     Withdrawn,
     /// The worker claimed it first (it is running or finished).
     Started,

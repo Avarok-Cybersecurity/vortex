@@ -21,8 +21,9 @@ function vortexBuild (impl) {
 }
 
 export async function create (impl, fn, threads) {
-  if (impl.startsWith('vortex') || impl === 'piscina') {
-    const build = impl === 'piscina' ? { path: 'piscina', extra: {} } : vortexBuild(impl);
+  if (impl.startsWith('vortex') || impl.startsWith('piscina')) {
+    // `piscina` is 5.3.2; `piscina@5.4.0` is that version, installed beside it.
+    const build = impl.startsWith('piscina') ? { path: impl.replace('@', '-'), extra: {} } : vortexBuild(impl);
     const Pool = require(build.path);
     const pool = new Pool({ filename: file(fn), minThreads: threads, maxThreads: threads, ...build.extra });
     return { ready: Promise.resolve(), run: (a) => pool.run(a), close: () => pool.destroy() };

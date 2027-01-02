@@ -40,7 +40,7 @@ jobs:
               echo "::error file=${file}::${file} has ${lines} lines (limit ${limit})"
               offenders=$((offenders + 1))
             fi
-          done < <(git ls-files -- . ':!Cargo.lock' ':!package-lock.json' \
+          done < <(git ls-files -- . ':!Cargo.lock' ':!fuzz/Cargo.lock' ':!package-lock.json' \
             ':!compat/piscina-5.3.2' ':!bench/results' ':!*.png' ':!.avarok/site.json')
           echo "checked ${checked} tracked file(s) against a ${limit}-line limit"
           if [ "$offenders" -gt 0 ]; then
@@ -63,7 +63,7 @@ jobs:
       - name: loom models
         env:
           RUSTFLAGS: --cfg loom
-        run: cargo test -p vortex-core-tests --test loom_models --test loom_push --test loom_main_wait --release
+        run: cargo test -p vortex-core-tests --test loom_models --test loom_push --test loom_take_back --test loom_main_wait --release
 
   node:
     name: node ${{ matrix.node }} (build, tests, piscina suite)

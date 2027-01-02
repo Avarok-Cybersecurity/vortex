@@ -18,7 +18,7 @@ and passes. MIT OR Apache-2.0.
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg?style=flat-square)](#license)
 [![node](https://img.shields.io/badge/node-%3E%3D20-339933.svg?style=flat-square)](#compatibility)
 [![piscina](https://img.shields.io/badge/piscina-5.3.2%20suite%20passing-2a78d6.svg?style=flat-square)](docs/COMPAT.md)
-[![dependencies](https://img.shields.io/badge/dependencies-0-3fd6a8.svg?style=flat-square)](docs/DEPENDENCIES.md) [![speed](https://img.shields.io/badge/up%20to%205.2%C3%97%20faster%20than-piscina-7aa7ff.svg?style=flat-square)](#benchmarks)
+[![dependencies](https://img.shields.io/badge/dependencies-0-3fd6a8.svg?style=flat-square)](docs/DEPENDENCIES.md) [![speed](https://img.shields.io/badge/throughput-1.3%E2%80%933.9%C3%97%20piscina%205.4.0%2C%20slower%20start-7aa7ff.svg?style=flat-square)](#benchmarks)
 
 [Quick start](#quick-start) &nbsp;·&nbsp;
 [Migrating from piscina](#migrating-from-piscina) &nbsp;·&nbsp;
@@ -39,7 +39,7 @@ worker accounting live in one `SharedArrayBuffer`. Workers take tasks from their
 in shared memory, and small arguments and results (`undefined`, `null`, booleans, numbers,
 strings up to 240 UTF-8 bytes) never touch a `MessagePort`.
 
-**Status.** Version 0.2.0, [on npm](https://www.npmjs.com/package/@avarok/vortex). The shared-memory core
+**Status.** Version 0.2.1, [on npm](https://www.npmjs.com/package/@avarok/vortex). The shared-memory core
 comes in two implementations of one specification: plain JavaScript (the default) and Rust
 (`no_std`, no allocator, no locks) compiled to WebAssembly, chosen with `core: 'rust'`.
 piscina's suite passes on both, and every benchmark below is reported for both.
@@ -47,7 +47,7 @@ piscina's suite passes on both, and every benchmark below is reported for both.
 ## Quick start
 
 ```sh
-npm install --save-exact @avarok/vortex@0.2.0   # Node.js 20 or newer
+npm install --save-exact @avarok/vortex@0.2.1   # Node.js 20 or newer
 ```
 
 ```js
@@ -77,7 +77,7 @@ Change the import. Nothing else, unless you use `niceIncrement` (below).
 + import { Piscina } from '@avarok/vortex';
 ```
 
-- **The pin.** In package.json, write `"@avarok/vortex": "0.2.0"`. The pin is exact, so no later version reaches you before you choose it.
+- **The pin.** In package.json, write `"@avarok/vortex": "0.2.1"`. The pin is exact, so no later version reaches you before you choose it.
 - **piscina options are unchanged.** Same names, same defaults, same validation and the same error messages; worker files written for piscina run as they are.
 - **`niceIncrement` needs one more package**, from 0.2.0. If you use this option, also run `npm install --save-exact @napi-rs/nice@1.1.1`. Without that package the constructor throws and says so; piscina ignores the option. Everyone else installs [no other package](docs/DEPENDENCIES.md).
 - **`spin`** (vortex only, default `true`): an idle worker spins briefly, adaptively and at
@@ -93,11 +93,11 @@ Change the import. Nothing else, unless you use `niceIncrement` (below).
 
 ## Benchmarks
 
-Measured on one machine: **Apple M4 Pro (12 cores, 8P + 4E), 48 GB, macOS, Node.js
+**Against piscina 5.4.0 on 4-CPU Linux runners** (Node.js 22.24.0, 2 and 4 threads), the default core has 1.3–3.9× its throughput. **piscina is ahead here:** a pool starts sooner (vortex reaches its first result at 0.70–0.76× piscina's speed), p99 latency is lower on x86-64 (vortex's default core: 0.83× and 0.92×), and the Rust core loses `spin50` with as many threads as CPUs (0.91× on x86-64, 0.99× on arm64). [Every cell](docs/design/09-bench.md#linux-runners-against-piscina-532-and-540-vortex-021).
+
+The tables below were measured on one machine with vortex 0.1.0: **Apple M4 Pro (12 cores, 8P + 4E), 48 GB, macOS, Node.js
 v22.23.3**, both vortex cores (build `ce`, commit e90e5f4). Fixed iterations (echo 200,000 tasks, obj 100,000,
-spin50 40,000, 1,024 in flight; latency 20,000 sequential round trips). Every cell runs in
-a fresh process, with a warmup and five repetitions, all implementations interleaved within
-each repetition. A load gate (1-minute load under 15, no CI job on the machine) was checked
+spin50 40,000, 1,024 in flight; latency 20,000 sequential round trips). Every cell runs in a fresh process, with a warmup and five repetitions, all implementations interleaved within each repetition. A load gate (1-minute load under 15, no CI job on the machine) was checked
 before and after every cell; none was discarded. Pools run at `minThreads = maxThreads =
 threads`, library defaults otherwise.
 
@@ -156,12 +156,11 @@ node scripts/bench-charts.mjs bench/charts.json assets
 ## What this does not prove
 
 - **No "fastest" claim beyond these cells.** One machine (Apple M4 Pro), one OS (macOS), one
-  Node.js version (22.23.3), four workloads, 4 and 8 threads, library defaults. Not
-  measured against piscina: Linux or x86, Node.js 20 or 24, payloads over 240 bytes beyond `obj`, transfer lists, abortable
-  tasks, custom balancers, `concurrentTasksPerWorker > 1`, `atomics: 'async'`, many pools in one process, long mixed workloads.
+  Node.js version (22.23.3), four workloads, 4 and 8 threads, library defaults; on 4-CPU Linux runners the lead is smaller and
+  some cells are behind (next points). Not measured against piscina: Node.js 20 or 24, payloads over 240 bytes beyond `obj`, transfer lists, abortable tasks, custom balancers, `concurrentTasksPerWorker > 1`, `atomics: 'async'`, many pools in one process, long mixed workloads.
 - **The WebAssembly binding has nine `unsafe` blocks** (raw pointers, wait instructions); the core has none ([why](docs/DESIGN.md)).
-- **With as many threads as CPUs, the Rust core can be the slower one**: on 4-CPU GitHub runners, `spin50` at 4 threads ran
-  at 24.7k tasks/s against 42.2k for the JS core (x86-64), 34.1k against 43.9k (arm64). The cause is not known yet.
+- **With as many threads as CPUs, the Rust core can be the slower one**: on 4-CPU GitHub runners, `spin50` at 4 threads ran at 25.4k
+  tasks/s against 37.0k for the JS core and 27.8k for piscina 5.4.0 (x86-64), 29.2k against 39.5k and 29.5k (arm64). The cause is not known yet.
 - **Most of the latest gain is one shim change, not the core.** Step by step: the Rust
   core's call-cost work took echo at 4 threads from 395k to 432k; waking the main thread
   by port message alone (no `Atomics.waitAsync`) took it to 686k and p99 from 28 to 11 µs.
@@ -210,7 +209,7 @@ piscina's own suite passes unmodified; the differences we know of are in
 
 **Is it faster than piscina?** On the measured cells (Apple M4 Pro, Node.js 22.23.3, 4 and 8
 threads), throughput was 1.3–5.2× piscina's, and p50 and p99 latency were the lowest of
-the pools measured. Nothing else has been measured.
+the pools measured. On 4-CPU Linux runners the default core had [1.3–3.9× the throughput of piscina 5.4.0, and a slower start](docs/design/09-bench.md).
 
 **Which core should I use?** Both pass the same suite. `core: 'rust'` was up to 2× faster at 8 threads on 12 cores, and slower
 with as many threads as CPUs (above). When in doubt, keep the default.

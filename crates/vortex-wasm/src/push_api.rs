@@ -20,10 +20,18 @@ pub extern "C" fn vortex_stage(base: u32, ticket: u32, worker: u32, flags: u32) 
     core_at(base).stage(Ticket(ticket), worker, flags, &WasmFutex);
 }
 
-/// Main thread: 1 if the staged task was withdrawn (slot released), 0 if it started.
+/// Main thread: 1 if the staged task was withdrawn (release its slot with
+/// `vortex_reclaim`), 0 if it started.
 #[unsafe(no_mangle)]
 pub extern "C" fn vortex_unstage(base: u32, ticket: u32, worker: u32) -> u32 {
     (core_at(base).unstage(Ticket(ticket), worker) == Unstage::Withdrawn) as u32
+}
+
+/// Main thread: 1 if the worker has passed the withdrawn ticket (slot released), 0 if the
+/// ticket is still in its inbox.
+#[unsafe(no_mangle)]
+pub extern "C" fn vortex_reclaim(base: u32, ticket: u32, worker: u32) -> u32 {
+    core_at(base).reclaim(Ticket(ticket), worker) as u32
 }
 
 /// Worker: next assigned ticket, `INELIGIBLE` (a staged task waits while `busy`), or

@@ -115,6 +115,11 @@ One single-producer, single-consumer ring per worker:
 - anything else (stale generation, withdrawn) is popped and skipped;
 - an empty inbox gives EMPTY.
 
+A withdrawn task keeps its slot, in the state Cancelled, until `reclaim(ticket, worker)` finds
+the ticket gone from the inbox and releases it. So the tickets in all inboxes are of different
+slots, and `inboxCapacity >= slots` leaves room for every push. `recover` reports such a slot as
+lost. The shim stages nothing more for a worker that has not passed a withdrawn ticket.
+
 ## 7. Completion set
 
 A worker that completes a task:

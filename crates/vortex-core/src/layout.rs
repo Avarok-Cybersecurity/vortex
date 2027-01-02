@@ -95,8 +95,8 @@ impl Layout {
         }
         let slots = config.slots as usize;
         let workers = config.workers as usize;
-        // Twice the slots, so entries left behind by cancelled slots never fill the ring
-        // before the producer can skip them.
+        // Twice the slots, so the ring has room for every slot while it still holds as many
+        // entries of cancelled ones (see `Dispatch::has_room`).
         let ring_capacity = (2 * config.slots).next_power_of_two();
         // A worker may hold every slot, so each inbox holds at least `slots` tickets.
         let inbox_capacity = config.slots.next_power_of_two();

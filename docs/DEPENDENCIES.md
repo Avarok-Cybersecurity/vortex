@@ -5,7 +5,7 @@ and what is built into the files, 64-bit Linux, counted in the same way on 31 De
 
 | | packages besides itself |
 |---|---:|
-| vortex 0.2.0 | 0 |
+| vortex 0.2.1 | 0 |
 | vortex 0.1.1 | 2 or more |
 | piscina 5.3.2 | 2 or more |
 
@@ -29,4 +29,4 @@ and Yarn 4, and fails if another package comes with it or if one of them prints 
 
 ## The pin
 
-An exact pin (`"@avarok/vortex": "0.2.0"`) means that no later version reaches you before you choose it.
+An exact pin (`"@avarok/vortex": "0.2.1"`) means that no later version reaches you before you choose it.

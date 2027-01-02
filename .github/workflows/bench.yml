@@ -20,7 +20,7 @@ jobs:
   bench:
     name: speed on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -33,5 +33,5 @@ jobs:
           node-version: "22"
       - run: npm ci
       - run: npm run build
-      - run: node bench/compare.mjs 0.1.1 9 2,4 "$RUNNER_TEMP/compare.jsonl" | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: node bench/compare.mjs 0.2.0 9 2,4 "$RUNNER_TEMP/compare.jsonl" | tee -a "$GITHUB_STEP_SUMMARY"
       - run: cat "$RUNNER_TEMP/compare.jsonl"

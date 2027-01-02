@@ -48,6 +48,15 @@ export function inboxPush (v: Views, worker: number, ticket: number): void {
   Atomics.store(v.w32, v.plan.inboxTails + worker, (tail + 1) >>> 0);
 }
 
+/** Main thread: whether `ticket` is still in the worker's inbox (inbox.rs holds). */
+export function inboxHolds (v: Views, worker: number, ticket: number): boolean {
+  const tail = Atomics.load(v.w32, v.plan.inboxTails + worker);
+  for (let at = Atomics.load(v.w32, v.plan.inboxHeads + worker); at !== tail; at = (at + 1) >>> 0) {
+    if (Atomics.load(v.w32, cell(v, worker, at)) >>> 0 === ticket) return true;
+  }
+  return false;
+}
+
 /** The oldest ticket, left in place; null when empty. */
 export function inboxPeek (v: Views, worker: number): number | null {
   const head = Atomics.load(v.w32, v.plan.inboxHeads + worker);
