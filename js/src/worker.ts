@@ -1,15 +1,18 @@
-// Worker thread entry. The first message on parentPort is the startup message.
-import { parentPort, receiveMessageOnPort, workerData } from 'node:worker_threads';
+// The worker thread's code, run by worker/entry.ts with the startup message if it had arrived.
+import { parentPort, workerData } from 'node:worker_threads';
 
 import { READY, type StartupMessage } from './protocol';
 import { commonState } from './common';
 import { applyNice } from './nice';
+import { threadShared } from './thread_shared';
+import { boot } from './worker/boot';
 import { getHandler } from './worker/handler';
 import { WorkerRuntime } from './worker/runtime';
 import { deliverStartup } from './worker/startup';
 
 commonState.isWorkerThread = true;
 commonState.workerData = workerData;
+threadShared.codeCached = boot.cached;
 
 // piscina's environment switches, read the same way.
 const envDisablesAtomics = process.env.PISCINA_DISABLE_ATOMICS === '1';
@@ -28,4 +31,4 @@ async function start (msg: StartupMessage): Promise<void> {
   }
 }
 
-deliverStartup(parentPort!, receiveMessageOnPort, (msg) => { void start(msg); });
+deliverStartup(parentPort!, boot.startup, (msg) => { void start(msg); });

@@ -9,6 +9,7 @@ import type { FilledOptions } from '../config/options';
 import { getAvailableParallelism } from '../common';
 import { Errors } from '../errors';
 import { READY, type StartupMessage } from '../protocol';
+import { workerCode } from './worker_code';
 import { FixedQueue } from '../queue/fixed_queue';
 import type { TaskQueue } from '../queue/task_queue';
 import type { TaskInfo } from '../queue/task_info';
@@ -90,6 +91,8 @@ export class ThreadPool {
       region: this.transport.handle,
       arena: this.transport.arena.offset,
       slotBytes: this.transport.arena.slotBytes,
+      code: workerCode.code,
+      codeWanted: workerCode.wanted,
       live: this.transport.live,
       cpus: CPUS
     };
@@ -146,6 +149,7 @@ export class ThreadPool {
     // Results completed before the exit are delivered first; the worker may have died
     // between clearing the main thread's mark and posting MSG_WAKE.
     this.transport.wake();
+    workerCode.workerExited();
     if (!this.destroying) this.onError(info, Errors.WorkerExited(code), true);
     this.#startups.delete(info);
     const waiting = this.#awaitingRecord.indexOf(info);

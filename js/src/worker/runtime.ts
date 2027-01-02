@@ -3,7 +3,7 @@
 import type { Transferable } from 'node:worker_threads';
 
 import type { StartupMessage } from '../protocol';
-import { MSG_RESULT, MSG_WAKE, type ResultMessage, type ToWorker } from '../protocol';
+import { MSG_CODE, MSG_RESULT, MSG_WAKE, type ResultMessage, type ToWorker } from '../protocol';
 import { Errors } from '../errors';
 import { isMovable } from '../common';
 import { kTransferable, kValue } from '../symbols';
@@ -11,6 +11,8 @@ import { Arena, LANE_ARENA } from '../wasm/codec';
 import { type CoreApi, EMPTY, FINISH_MAIN_WOKEN, INELIGIBLE, halves, u32 } from '../core/api';
 import { attachRegion } from '../core/attach';
 import { META_WORDS, planFromMeta } from '../core/layout';
+import { boot } from './boot';
+import { CodeOffer } from './code_offer';
 import { getHandler } from './handler';
 import { WorkerPort } from './port';
 import { SpinGate } from './spin_gate';
@@ -44,6 +46,8 @@ export class WorkerRuntime {
   #armed = false;
   /** Times this thread's idle spin (blocking mode with the spin on; null otherwise). */
   readonly #spin: SpinRate | null;
+  /** Until this thread first idles, if it compiled its code itself. */
+  #offer: CodeOffer | null;
   /** Whether a spin has a CPU to itself right now (with #spin). */
   readonly #gate: SpinGate | null;
   /** Non-blocking mode: the next task waits for a turn of the event loop (see #next). */
@@ -71,6 +75,9 @@ export class WorkerRuntime {
     this.#gate = this.#spin === null
       ? null
       : new SpinGate(new Int32Array(memory.buffer, base + plan.w32Off + plan.parkMask * 4, Math.ceil(config.workers / 32)), msg.live, msg.cpus);
+    this.#offer = boot.cached
+      ? null
+      : new CodeOffer(msg.codeWanted, boot.code, (code) => msg.port.postMessage({ k: MSG_CODE, ...code }));
     msg.port.on('message', (m: ToWorker) => { if (this.#port.absorb(m)) this.pump(); });
   }
 
@@ -100,6 +107,10 @@ export class WorkerRuntime {
           this.#start(t);
         }
         if (this.#inFlight > 0) return;
+        if (this.#offer !== null) {
+          this.#offer.atIdle();
+          this.#offer = null;
+        }
         if (this.blocking) {
           if (this.#spin !== null && this.#spin.beforeWait()) continue;
           this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spinsPerUs());

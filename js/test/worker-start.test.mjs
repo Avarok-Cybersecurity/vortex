@@ -1,7 +1,9 @@
-// What a worker thread loads before its first task: one file of this package and no built-in
-// module beyond those a bare worker thread has. Each file costs about a third of a millisecond
-// on a 4-CPU Linux runner, and 0.2.1 loaded 24 of them (docs/design/11-start.md).
-// The one file holds its own copy of modules the package also exposes, so the values that
+// What a worker thread loads before its first task: one file of this package, which runs the
+// worker's code as one script, and one built-in module beyond those a bare worker thread has:
+// `vm`, which compiles that script from a code cache (js/test/worker-code.test.mjs). Each
+// file costs about a third of a millisecond on a 4-CPU Linux runner, and 0.2.1 loaded 24 of
+// them and 13 more built-in modules (docs/design/11-start.md).
+// The script holds its own copy of modules the package also exposes, so the values that
 // must be one per thread are checked from a task that requires the package itself.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,14 +33,14 @@ function bareWorkerModules () {
 }
 
 for (const core of ['js', 'rust']) {
-  test(`a worker of the ${core} core loads one file of vortex and no extra built-in module`, async () => {
+  test(`a worker of the ${core} core loads one file of vortex and one extra built-in module, vm`, async () => {
     const pool = new Vortex({ filename, core, minThreads: 1, maxThreads: 1 });
     try {
       const { files, builtins } = await pool.run();
       assert.deepStrictEqual(files.filter((file) => file.startsWith(dist)), [join(root, 'dist/worker/entry.js')]);
       const bareWorker = await bareWorkerModules();
       assert.ok(bareWorker.includes('NativeModule worker_threads'), 'the bare worker reported its modules');
-      assert.deepStrictEqual(publicModules(builtins).filter((name) => !bareWorker.includes(name)), []);
+      assert.deepStrictEqual(publicModules(builtins).filter((name) => !bareWorker.includes(name)), ['NativeModule vm']);
     } finally {
       await pool.destroy();
     }
@@ -64,25 +66,27 @@ test('inside a worker the package sees the thread it is in, and move() is honour
 });
 
 // The startup message is posted when the worker is constructed, long before its thread runs:
-// the worker takes it off the port as it starts, instead of waiting for the event that would
-// deliver it one turn of the event loop later (0.65 ms on a 4-CPU Linux runner).
+// the file a worker starts from takes it off the port, instead of waiting for the event that
+// would deliver it one turn of the event loop later (0.65 ms on a 4-CPU Linux runner). With
+// the message in hand no listener is installed at all (0.17 ms).
 const { deliverStartup } = require(join(root, 'dist/worker/startup.js'));
 
-test('a startup message already on the port starts the worker at once', () => {
+test('a startup message already on the port starts the worker at once, with no listener', () => {
   const started = [];
   const listeners = [];
   const port = { on: (event, handler) => listeners.push([event, handler]) };
-  deliverStartup(port, () => ({ message: 'startup' }), (msg) => started.push(msg));
+  deliverStartup(port, 'startup', (msg) => started.push(msg));
   assert.deepStrictEqual(started, ['startup']);
-  assert.deepStrictEqual(listeners.map(([event]) => event), ['message']);
+  assert.deepStrictEqual(listeners, []);
 });
 
 test('a worker whose startup message is not there yet starts when it arrives', () => {
   const started = [];
   const listeners = [];
   const port = { on: (event, handler) => listeners.push([event, handler]) };
-  deliverStartup(port, () => undefined, (msg) => started.push(msg));
+  deliverStartup(port, undefined, (msg) => started.push(msg));
   assert.deepStrictEqual(started, []);
+  assert.deepStrictEqual(listeners.map(([event]) => event), ['message']);
   listeners[0][1]('later');
   assert.deepStrictEqual(started, ['later']);
 });

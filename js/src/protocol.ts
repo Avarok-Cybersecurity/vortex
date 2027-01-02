@@ -17,11 +17,23 @@ export interface StartupMessage {
   record: number
   arena: number
   slotBytes: number
+  /** The worker code compiled by an earlier thread of this process, once there is one. */
+  code: WorkerCode | null
+  /** One shared word: whether the main thread wants this thread's compiled code. */
+  codeWanted: Int32Array
   /** One shared word: the pool's live workers (pool/transport.ts). */
   live: Int32Array
   /** What the process may use in parallel, as the main thread sees it. */
   cpus: number
 }
+
+/** The worker's source and the code cache made from it, both in shared memory. */
+export interface WorkerCode { source: Uint8Array, cache: Uint8Array }
+
+/** The values of `codeWanted`: the main thread has the code, wants it, a thread is making it. */
+export const CODE_HAVE = 0;
+export const CODE_WANTED = 1;
+export const CODE_CLAIMED = 2;
 
 export const MSG_NAME = 0;
 export const MSG_TASK = 1;
@@ -29,6 +41,7 @@ export const MSG_NUDGE = 2;
 export const MSG_RESULT = 3;
 export const MSG_DROP = 4;
 export const MSG_WAKE = 5;
+export const MSG_CODE = 6;
 
 /** Main → worker: registers a (filename, name) pair under a numeric id. */
 export interface NameMessage { k: typeof MSG_NAME, id: number, filename: string, name: string }
@@ -46,4 +59,7 @@ export type ToWorker = NameMessage | TaskMessage | NudgeMessage | DropMessage;
  * message reaches the main thread sooner than the resolution of its waitAsync). */
 export interface WakeMessage { k: typeof MSG_WAKE }
 
-export type ToMain = ResultMessage | WakeMessage;
+/** Worker → main: this thread's compiled code (worker/code_offer.ts). */
+export interface CodeMessage { k: typeof MSG_CODE, source: string, cache: Uint8Array }
+
+export type ToMain = ResultMessage | WakeMessage | CodeMessage;
