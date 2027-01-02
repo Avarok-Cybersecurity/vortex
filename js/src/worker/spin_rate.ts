@@ -10,7 +10,8 @@ import {
   SPIN_PROBE_TARGET_US
 } from '../config/tuning';
 
-/** Runs the idle spin's check `iterations` times; how many of them found work. */
+/** Runs the idle spin's check up to `iterations` times, stopping at the first that finds
+ * work; returns how many checks that leaves unmade (0: none found work). */
 export type Probe = (iterations: number) => number;
 /** Milliseconds from any fixed point. */
 export type Clock = () => number;
@@ -35,16 +36,23 @@ export class SpinRate {
     this.#due = Math.min(this.#due * 2, this.#idles + SPIN_PROBE_MAX_INTERVAL);
     for (;;) {
       const iterations = this.#iterations;
+      // Two readings in a row time the clock itself: it is read a few times per worker, so
+      // its code is never warm and one reading can cost a few µs.
+      const before = this.now();
       const start = this.now();
-      if (this.probe(iterations) > 0) return true;
-      const us = (this.now() - start) * 1000;
-      if (us < SPIN_PROBE_MIN_US && iterations < SPIN_PROBE_MAX_ITERATIONS) {
+      const found = this.probe(iterations);
+      const us = (this.now() - start - (start - before)) * 1000;
+      // The spin stops at the first check that finds work, so the checks before it were
+      // made in `us`: a probe cut short by a task is a measurement too, if long enough.
+      const checks = iterations - found;
+      if (us >= SPIN_PROBE_MIN_US) {
+        this.#perUs = Math.max(this.#perUs, Math.round(checks / us), 1);
+        this.#iterations = Math.min(Math.max(this.#perUs * SPIN_PROBE_TARGET_US, SPIN_PROBE_ITERATIONS), SPIN_PROBE_MAX_ITERATIONS);
+      } else if (found === 0 && iterations < SPIN_PROBE_MAX_ITERATIONS) {
         this.#iterations = Math.min(iterations * TOO_SHORT_FACTOR, SPIN_PROBE_MAX_ITERATIONS);
         continue;
       }
-      this.#perUs = Math.max(this.#perUs, Math.round(iterations / us), 1);
-      this.#iterations = Math.min(Math.max(this.#perUs * SPIN_PROBE_TARGET_US, SPIN_PROBE_ITERATIONS), SPIN_PROBE_MAX_ITERATIONS);
-      return false;
+      return found > 0;
     }
   }
 }

@@ -12,15 +12,19 @@ const require = createRequire(import.meta.url);
 const { SpinRate } = require('../../dist/worker/spin_rate.js');
 const tuning = require('../../dist/config/tuning.js');
 
-/** A probe that runs at `perUs()` checks per µs on a clock it advances itself. */
-function bench (perUs, found = () => 0) {
+/** A probe that runs at `perUs()` checks per µs on a clock it advances itself; `found` says
+ * how many of a probe's checks see work, and those that do take no time (the spin stops at
+ * the first). Every reading of the clock costs `readUs`. */
+function bench (perUs, found = () => 0, readUs = 0) {
   const state = { ms: 1000, calls: [] };
   const probe = (iterations) => {
     state.calls.push(iterations);
-    state.ms += iterations / perUs() / 1000;
-    return found(iterations);
+    const seen = found(iterations);
+    state.ms += (iterations - seen) / perUs() / 1000;
+    return seen;
   };
-  return { state, rate: new SpinRate(probe, () => state.ms) };
+  const now = () => { state.ms += readUs / 1000; return state.ms; };
+  return { state, rate: new SpinRate(probe, now) };
 }
 
 test('nothing is measured until a worker first has nothing to do', () => {
@@ -68,10 +72,27 @@ test('a probe lasts about SPIN_PROBE_TARGET_US once the rate is known', () => {
   assert.strictEqual(state.calls.at(-1), 55 * tuning.SPIN_PROBE_TARGET_US);
 });
 
-test('a probe that finds work says so and is not used as a measurement', () => {
+test('a probe that finds work at once says so and is not a measurement', () => {
   const { rate } = bench(() => 50, (iterations) => iterations - 3);
   assert.strictEqual(rate.beforeWait(), true);
   assert.strictEqual(rate.perUs, 0);
+});
+
+// One task at a time, the next task arrives 10-20 µs after the last: a probe long enough to
+// time is usually cut short by it. The checks made until then are a measurement all the same.
+test('a probe cut short by work still measures the checks it made', () => {
+  // Every probe finds work after 800 checks: 10 µs at 80 checks per µs.
+  const { rate } = bench(() => 80, (iterations) => Math.max(iterations - 800, 0));
+  assert.strictEqual(rate.beforeWait(), true);
+  assert.strictEqual(rate.perUs, 80);
+});
+
+// The clock is read a few times per worker, so its code is never warm: a reading can cost a
+// few µs, a third of a short probe. The cost of one reading is measured beside the probe.
+test('the time the clock itself takes is not counted as spin time', () => {
+  const { rate } = bench(() => 50, () => 0, 3);
+  rate.beforeWait();
+  assert.strictEqual(rate.perUs, 50);
 });
 
 test('the interval between measurements stops growing at SPIN_PROBE_MAX_INTERVAL', () => {
