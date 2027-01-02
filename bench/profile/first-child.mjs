@@ -18,6 +18,9 @@ const pool = new Pool({ filename: echo, minThreads: threads, maxThreads: threads
 const constructed = abs();
 const marks = [];
 if (profiled === '1') pool.on('message', (m) => { if (m.__profile) marks.push(m.__profile); });
+// When each thread began to run JavaScript, as the main thread hears of it.
+const online = [];
+for (const thread of pool.threads) thread.once('online', () => online.push(abs()));
 const busy = performance.eventLoopUtilization();
 if (await pool.run(7) !== 7) throw new Error('wrong result');
 const first = abs();
@@ -25,7 +28,9 @@ const out = {
   load: loaded - t0,
   construct: constructed - loaded,
   afterConstruct: first - constructed,
-  mainBusy: performance.eventLoopUtilization(busy).active
+  mainBusy: performance.eventLoopUtilization(busy).active,
+  firstOnline: online.length > 0 ? online[0] - constructed : first - constructed,
+  onlineByFirstResult: online.length
 };
 if (profiled === '1') {
   while (marks.length < threads) await turn();
