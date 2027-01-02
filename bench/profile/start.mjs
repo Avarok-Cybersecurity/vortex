@@ -17,7 +17,7 @@ const WARMUP = 5;
 const require = createRequire(import.meta.url);
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const echo = here('../workers/echo.cjs');
-const abs = () => performance.timeOrigin + performance.now();
+const abs = () => Number(process.hrtime.bigint()) / 1e6;
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const exited = (w) => new Promise((resolve) => w.once('exit', resolve));
 

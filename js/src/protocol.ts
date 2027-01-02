@@ -17,6 +17,10 @@ export interface StartupMessage {
   record: number
   arena: number
   slotBytes: number
+  /** One shared word: the pool's live workers (pool/transport.ts). */
+  live: Int32Array
+  /** What the process may use in parallel, as the main thread sees it. */
+  cpus: number
 }
 
 export const MSG_NAME = 0;

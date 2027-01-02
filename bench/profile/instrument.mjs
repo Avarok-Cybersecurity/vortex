@@ -6,7 +6,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const NOW = 'performance.timeOrigin + performance.now()';
+// One clock for every thread, and part of a thread from its start: reading `performance`
+// in a worker would first load a dozen modules, inside the time being measured.
+const NOW = 'Number(process.hrtime.bigint()) / 1e6';
 
 function edit (file, edits) {
   let src = readFileSync(file, 'utf8');
@@ -38,9 +40,9 @@ export function instrumentedBuild () {
         node_worker_threads_1.parentPort.postMessage({ __profile: __p }); __rt.pump();`]
   ]);
   edit(join(dir, 'dist', 'worker', 'entry.js'), [
-    ['this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spin === null ? 0 : this.#spin.perUs);',
+    ['this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spinsPerUs());',
       `const __t = process.hrtime.bigint();
-                    this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spin === null ? 0 : this.#spin.perUs);
+                    this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spinsPerUs());
                     const __us = Number(process.hrtime.bigint() - __t) / 1000;
                     const __i = (globalThis.__vortexIdle ??= {
                       rate: () => this.#spin === null ? 0 : this.#spin.perUs,

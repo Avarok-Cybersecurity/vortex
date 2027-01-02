@@ -13,6 +13,7 @@ import { attachRegion } from '../core/attach';
 import { META_WORDS, planFromMeta } from '../core/layout';
 import { getHandler } from './handler';
 import { WorkerPort } from './port';
+import { SpinGate } from './spin_gate';
 import { SpinRate } from './spin_rate';
 
 type TransferItem = Transferable;
@@ -43,6 +44,8 @@ export class WorkerRuntime {
   #armed = false;
   /** Times this thread's idle spin (blocking mode with the spin on; null otherwise). */
   readonly #spin: SpinRate | null;
+  /** Whether a spin has a CPU to itself right now (with #spin). */
+  readonly #gate: SpinGate | null;
   /** Non-blocking mode: the next task waits for a turn of the event loop (see #next). */
   #turnPending = false;
   /** Whether this worker's run times are recorded (`workerHistogram`); the clock is read,
@@ -58,12 +61,16 @@ export class WorkerRuntime {
     this.#arena = new Arena(memory, msg.arena, msg.slotBytes);
     this.#port = new WorkerPort(msg.port);
     this.#i32 = new Int32Array(memory.buffer);
-    const { config } = planFromMeta(new Uint32Array(memory.buffer, base, META_WORDS));
+    const plan = planFromMeta(new Uint32Array(memory.buffer, base, META_WORDS));
+    const { config } = plan;
     this.#timed = config.workerHistograms;
     this.#parkIndex = u32(this.#v.vortex_park_word(base, msg.record)) >>> 2;
     this.#spin = blocking && config.spinCapUs > 0
       ? new SpinRate((iterations) => this.#v.vortex_spin_probe(base, msg.record, iterations), monotonicMs)
       : null;
+    this.#gate = this.#spin === null
+      ? null
+      : new SpinGate(new Int32Array(memory.buffer, base + plan.w32Off + plan.parkMask * 4, Math.ceil(config.workers / 32)), msg.live, msg.cpus);
     msg.port.on('message', (m: ToWorker) => { if (this.#port.absorb(m)) this.pump(); });
   }
 
@@ -95,7 +102,7 @@ export class WorkerRuntime {
         if (this.#inFlight > 0) return;
         if (this.blocking) {
           if (this.#spin !== null && this.#spin.beforeWait()) continue;
-          this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spin === null ? 0 : this.#spin.perUs);
+          this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spinsPerUs());
           continue;
         }
         if (this.#armWait()) return;
@@ -103,6 +110,12 @@ export class WorkerRuntime {
     } finally {
       this.#pumping = false;
     }
+  }
+
+  /** The rate for the next idle wait; 0 (no spin, sleep at once) while the spin is off or
+   * the pool's awake threads leave it no CPU. */
+  #spinsPerUs (): number {
+    return this.#spin !== null && this.#gate!.allows() ? this.#spin.perUs : 0;
   }
 
   /** Arms one `Atomics.waitAsync` on this worker's futex word; false if work is present. */
