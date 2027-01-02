@@ -55,12 +55,12 @@ migration = [
 [[stats]]
 label = "echo throughput vs piscina 5.4.0"
 sub = "{ours} vs {theirs} tasks/s · default core · 4 threads · 4-CPU Linux, x86-64"
-from = { file = "bench/results/compare-0.2.1-github-x64.jsonl", key = "impl", where = { workload = "echo", threads = 4 }, metric = "tasksPerSec", ours = "vortex:js", theirs = "piscina@5.4.0", better = "higher" }
+from = { file = "bench/results/compare-0.2.2-github-x64.jsonl", key = "impl", where = { workload = "echo", threads = 4 }, metric = "tasksPerSec", ours = "vortex:js", theirs = "piscina@5.4.0", better = "higher" }
 
 [[stats]]
-label = "pool start vs piscina 5.4.0: slower"
+label = "pool start vs piscina 5.4.0: level"
 sub = "{ours} vs {theirs} µs to the first result · default core · 4 threads · 4-CPU Linux, x86-64"
-from = { file = "bench/results/compare-0.2.1-github-x64.jsonl", key = "impl", where = { workload = "start", threads = 4 }, metric = "firstResultUs", ours = "vortex:js", theirs = "piscina@5.4.0", better = "lower" }
+from = { file = "bench/results/compare-0.2.2-github-x64.jsonl", key = "impl", where = { workload = "start", threads = 4 }, metric = "firstResultUs", ours = "vortex:js", theirs = "piscina@5.4.0", better = "lower" }
 
 [[stats]]
 label = "on piscina's own suite"

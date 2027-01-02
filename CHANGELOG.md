@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2027-01-02
+
+Measured against piscina 5.4.0 on GitHub's 4-CPU Linux runners, x86-64 and arm64, 2 and 4 threads, 21 runs, 0.2.1 in the same
+jobs ([chapter 11](docs/design/11-start.md) has every cell with its 95% interval, the cost of each change and the raw data).
+
+### Changed
+
+- **A pool starts as fast as piscina's.** From the constructor to the first result, pools made one after another: 0.99–1.01×
+  piscina's speed (0.2.1: 0.69–0.75×). The worker's code is one file, loads one built-in module a bare worker does not (`vm`),
+  is compiled once per process and given to every worker as a code cache in shared memory; the idle spin is timed when it is
+  first used, not for 2 ms before the first task; threads are started before the shared region is built.
+- **The first pool of a process** reaches its first result at 0.78–0.99× piscina's speed (0.2.1: 0.57–0.69×).
+- **The idle spin is scaled by how long a worker's tasks take**: the whole 50 µs next to tasks of a microsecond, nothing next to
+  tasks of 50 µs or more. With as many threads as CPUs the Rust core's `spin50` went from 0.78× and 1.00× piscina's throughput
+  to 1.37× and 1.40×.
+
+### Fixed
+
+- **The default core's idle spin lasted about a tenth of its 50 µs** on x86-64 Linux, so every round trip slept: its check was
+  timed while the engine still ran it in its slowest tier. The rate is now measured when the spin is used and again every 16
+  idle waits. Median latency went from 1.3× to 2.0–4.1× piscina's, p99 from 1.01–1.05× to 1.2–1.3×, and `echo` at 4 threads from
+  2.8× and 3.6× to 3.65× and 5.1×.
+
+### Still behind or lost
+
+- The constructor alone takes longer than piscina's (0.69–0.87×), and the first pool of a process is slower (above).
+- The Rust core's p99 latency at 4 threads is 1.56–1.58× piscina's; 0.2.1's was 1.70×.
+- With 8 threads on 4 CPUs the default core uses 9–50% more CPU per task than 0.2.1, now that its spin works, for −12% to +26%
+  throughput.
+
 ## [0.2.1] - 2027-01-02
 
 ### Fixed
@@ -132,7 +162,8 @@ First release, published to npm as `@avarok/vortex`.
   uses `eval`, a worker running a `while (true)` task can occasionally survive
   `terminate()`, so `destroy()` never settles (`docs/design/08-node-shim.md` §8.8).
 
-[Unreleased]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.1.0...v0.1.1
