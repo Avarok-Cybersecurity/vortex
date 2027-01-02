@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-02
+
+### Fixed
+
+- **vortex 0.2.0, and every version before it, could throw `vortex core: inbox full: more tickets than slots` and end the
+  process under ordinary load** (with `core: 'rust'`, a WebAssembly trap). It took one worker busy with a long task while others
+  ran many short ones: a task queued behind the long one and then given to an idle worker left an entry behind, and after a few
+  of them the long worker's inbox was full. With two threads that inbox has four places. A task taken back now keeps its slot until the
+  worker has passed its entry, and no second task is queued behind that worker until then. Both cores are fixed. Update from
+  any earlier version.
+- The Rust core's shared queue, which the npm package does not use, could fail in the same way when many tasks were cancelled
+  behind one that waited.
+
+### Added
+
+- Fuzz targets for both ways the core hands out tasks and for the histograms, on every change and every week (`fuzz/`), a loom
+  model of taking a task back while its worker looks, and a five-minute stress run on Node.js 20, 22 and 24
+  (`.github/workflows/stress.yml`).
+- The benchmark on GitHub's runners also measures piscina 5.4.0.
+
 ## [0.2.0] - 2027-01-01
 
 ### Added
@@ -111,7 +131,8 @@ First release, published to npm as `@avarok/vortex`.
   uses `eval`, a worker running a `while (true)` task can occasionally survive
   `terminate()`, so `destroy()` never settles (`docs/design/08-node-shim.md` §8.8).
 
-[Unreleased]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/Avarok-Cybersecurity/vortex/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Avarok-Cybersecurity/vortex/releases/tag/v0.1.0

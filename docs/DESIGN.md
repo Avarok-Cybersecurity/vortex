@@ -51,3 +51,16 @@ unmodified). Behaviour differences: [COMPAT.md](COMPAT.md).
   form of either. Each block states its reason, and `tests-node/smoke.mjs` runs them in real worker threads. The default
   core is plain JavaScript and uses none of this.
 - Every performance claim is measured with machine load beside the number.
+
+## Fuzzing
+
+The targets in `fuzz/` run the Rust core for two minutes each on every pull request and push and for half an hour each every
+week (`.github/workflows/fuzz.yml`), with overflow checks:
+
+- `push`: any sequence of handing out, staging, taking back, running, finishing and recovering tasks, against a plain queue per
+  worker; every slot is accounted for after each call.
+- `pull`: the same for publishing, cancelling and taking from the shared queue.
+- `histogram`: any durations, against a sorted list.
+
+Not covered: what several threads do at once, which the loom models and `scripts/stress.mjs` cover; parking; and the JS core,
+which `js/test/core-conformance.test.mjs` holds to the same bytes as the Rust core.

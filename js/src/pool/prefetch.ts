@@ -31,7 +31,7 @@ function target (pool: ThreadPool): WorkerInfo | null {
   for (const info of pool.workers.readyItems) {
     if (info.staged.length < STAGED_PER_WORKER && info.taskInfos.size === 1 &&
         !info.terminating && !info.destroyed && info.record !== null &&
-        !info.isRunningAbortableTask()) return info;
+        !info.isRunningAbortableTask() && pool.transport.canStage(info.record)) return info;
   }
   return null;
 }

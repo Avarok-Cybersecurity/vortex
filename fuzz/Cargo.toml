@@ -1,0 +1,39 @@
+[package]
+name = "vortex-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+vortex-core = { path = "../crates/vortex-core" }
+arbitrary = { version = "1", features = ["derive"] }
+libfuzzer-sys = "=0.4.13"
+
+# Not a member of the parent workspace: nothing here reaches a user's lock file.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "push"
+path = "fuzz_targets/push.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pull"
+path = "fuzz_targets/pull.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "histogram"
+path = "fuzz_targets/histogram.rs"
+test = false
+doc = false
+bench = false

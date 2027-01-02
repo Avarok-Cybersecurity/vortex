@@ -5,7 +5,7 @@
 use crate::dispatch::Pop;
 use crate::futex::Futex;
 use crate::pool::{Completion, Core};
-use crate::slot::{State, Ticket};
+use crate::slot::{State, Ticket, Word};
 use crate::slot_stage::Unstage;
 
 impl<'a> Core<'a> {
@@ -24,13 +24,26 @@ impl<'a> Core<'a> {
         self.parking.wake(worker, futex);
     }
 
-    /// Main thread: takes back a staged task. On `Withdrawn` the slot has been released.
+    /// Main thread: takes back a staged task. On `Withdrawn` the slot is still taken: see
+    /// `reclaim`.
     pub fn unstage(&self, ticket: Ticket, worker: u32) -> Unstage {
-        let outcome = self.slots.unstage(ticket, worker);
-        if outcome == Unstage::Withdrawn {
-            self.free.release(&self.slots, ticket);
+        self.slots.unstage(ticket, worker)
+    }
+
+    /// Main thread: releases the slot of a withdrawn task once `worker` has passed its
+    /// ticket; false while the ticket is still in the inbox. Every ticket in an inbox
+    /// therefore holds a slot of its own, and an inbox has room for all slots.
+    pub fn reclaim(&self, ticket: Ticket, worker: u32) -> bool {
+        let withdrawn = Word::new(ticket.generation(), worker, State::Cancelled);
+        assert!(
+            self.slots.word(ticket.slot()) == withdrawn,
+            "reclaimed a task that was not withdrawn"
+        );
+        if self.inboxes.holds(worker, ticket) {
+            return false;
         }
-        outcome
+        self.free.release(&self.slots, ticket);
+        true
     }
 
     /// Worker: the next task handed to it, oldest first. A staged task is claimed only
