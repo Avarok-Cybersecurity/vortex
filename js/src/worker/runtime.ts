@@ -73,6 +73,11 @@ export class WorkerRuntime {
       ? new SpinRate((iterations) => this.#v.vortex_spin_probe(base, msg.record, iterations), monotonicMs)
       : null;
     this.#share = this.#spin === null ? null : new SpinShare(config.spinCapUs, monotonicMs);
+    // Experiment: spin over the inbox for 2 ms before the first task, as 0.2.1's calibration did.
+    if (this.#spin !== null) {
+      const end = monotonicMs() + 2;
+      while (monotonicMs() < end) this.#v.vortex_spin_probe(base, msg.record, 20000);
+    }
     msg.port.on('message', (m: ToWorker) => { if (this.#port.absorb(m)) this.pump(); });
   }
 
