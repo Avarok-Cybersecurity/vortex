@@ -25,7 +25,7 @@ export function instrumentedBuild () {
   cpSync(here('../../dist'), join(dir, 'dist'), { recursive: true });
   cpSync(here('../../package.json'), join(dir, 'package.json'));
   const mark = (name) => `__p.${name} = ${NOW};`;
-  edit(join(dir, 'dist', 'worker.js'), [
+  edit(join(dir, 'dist', 'worker', 'entry.js'), [
     ['const node_worker_threads_1', `const __p = {}; ${mark('entry')}\nconst node_worker_threads_1`],
     ['const envDisablesAtomics', `${mark('loaded')}\nconst envDisablesAtomics`],
     ['(0, nice_1.applyNice)(msg.niceIncrement);', `${mark('startup')}\n(0, nice_1.applyNice)(msg.niceIncrement);`],
@@ -36,7 +36,7 @@ export function instrumentedBuild () {
         __p.files = Object.keys(require.cache).length; __p.builtins = process.moduleLoadList.length;
         node_worker_threads_1.parentPort.postMessage({ __profile: __p }); __rt.pump();`]
   ]);
-  edit(join(dir, 'dist', 'worker', 'runtime.js'), [
+  edit(join(dir, 'dist', 'worker', 'entry.js'), [
     ['this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spinsPerUs);',
       `const __t = performance.now();
                     this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spinsPerUs);

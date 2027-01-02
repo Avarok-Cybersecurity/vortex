@@ -19,7 +19,8 @@ import { WorkerInfo } from './worker_info';
 import { distributeQueued, onWorkerAvailable } from './admission';
 import { prefetchApplies, promoteStaged, withdrawStaged } from './prefetch';
 
-const WORKER_ENTRY = resolve(__dirname, '..', 'worker.js');
+/** The worker's modules in one file (scripts/bundle-worker.mjs), from js/src/worker.ts. */
+const WORKER_ENTRY = resolve(__dirname, '..', 'worker', 'entry.js');
 const RESOLVED = Promise.resolve();
 
 export class ThreadPool {

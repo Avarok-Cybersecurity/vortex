@@ -1,6 +1,5 @@
 // A worker's task loop. Tasks arrive through its shared-memory inbox; results go back
 // through the slot arena (lane 1) or the port (lane 3), then the core marks them done.
-import { performance } from 'node:perf_hooks';
 import type { Transferable } from 'node:worker_threads';
 
 import type { StartupMessage } from '../protocol';
@@ -11,7 +10,8 @@ import { isMovable } from '../common';
 import { kTransferable, kValue } from '../symbols';
 import { Arena, LANE_ARENA } from '../wasm/codec';
 import { type CoreApi, EMPTY, FINISH_MAIN_WOKEN, INELIGIBLE, halves, u32 } from '../core/api';
-import { attachRegion } from '../core/backend';
+import { attachRegion } from '../core/attach';
+import { META_WORDS, planFromMeta } from '../core/layout';
 import { getHandler } from './handler';
 import { WorkerPort } from './port';
 
@@ -21,6 +21,13 @@ async function drainStdio (): Promise<void> {
   // Let console output reach the parent before this thread may block (piscina).
   if (process.stdout.writableLength > 0) await new Promise((resolve) => process.stdout.write('', resolve));
   if (process.stderr.writableLength > 0) await new Promise((resolve) => process.stderr.write('', resolve));
+}
+
+/** The clock the spin is timed with. `process.hrtime` is part of every thread from its
+ * start; `performance` would load a dozen modules the first time it is read. */
+function monotonicMs (): number {
+  const [seconds, nanoseconds] = process.hrtime();
+  return seconds * 1e3 + nanoseconds / 1e6;
 }
 
 export class WorkerRuntime {
@@ -38,6 +45,9 @@ export class WorkerRuntime {
   readonly #spinsPerUs: number;
   /** Non-blocking mode: the next task waits for a turn of the event loop (see #next). */
   #turnPending = false;
+  /** Whether this worker's run times are recorded (`workerHistogram`); the clock is read,
+   * and the modules behind `performance` are loaded, only then. */
+  readonly #timed: boolean;
 
   /** `blocking`: idle waits block the thread (`atomics: 'sync'`). */
   constructor (msg: StartupMessage, readonly blocking: boolean) {
@@ -48,6 +58,7 @@ export class WorkerRuntime {
     this.#arena = new Arena(memory, msg.arena, msg.slotBytes);
     this.#port = new WorkerPort(msg.port);
     this.#i32 = new Int32Array(memory.buffer);
+    this.#timed = planFromMeta(new Uint32Array(memory.buffer, base, META_WORDS)).config.workerHistograms;
     this.#parkIndex = u32(this.#v.vortex_park_word(base, msg.record)) >>> 2;
     this.#spinsPerUs = blocking ? this.#calibrateSpin() : 0;
     msg.port.on('message', (m: ToWorker) => { if (this.#port.absorb(m)) this.pump(); });
@@ -94,11 +105,11 @@ export class WorkerRuntime {
    * for `SPIN_CALIBRATION_MS` and keeps the fastest rate: the engine optimizes the core
    * during that window (the wasm core runs 2-3x faster once tiered up). */
   #calibrateSpin (): number {
-    const end = performance.now() + SPIN_CALIBRATION_MS;
+    const end = monotonicMs() + SPIN_CALIBRATION_MS;
     let best = 0;
-    for (let now = performance.now(); now < end;) {
+    for (let now = monotonicMs(); now < end;) {
       this.#v.vortex_spin_probe(this.#base, this.#record, SPIN_PROBE_ITERATIONS);
-      const after = performance.now();
+      const after = monotonicMs();
       best = Math.max(best, SPIN_PROBE_ITERATIONS / Math.max((after - now) * 1000, 1));
       now = after;
     }
@@ -132,7 +143,7 @@ export class WorkerRuntime {
   }
 
   async #run (ticket: number, filename: string, name: string, task: unknown): Promise<void> {
-    const start = performance.now();
+    const start = this.#timed ? performance.now() : 0;
     let result: unknown = null;
     let error: unknown = null;
     let transfer: TransferItem[] = [];
@@ -151,7 +162,7 @@ export class WorkerRuntime {
     }
     this.#inFlight--;
     try {
-      this.#respond(ticket, result, error, transfer, (performance.now() - start) * 1000);
+      this.#respond(ticket, result, error, transfer, this.#timed ? (performance.now() - start) * 1000 : 0);
       this.#next();
     } catch (err) {
       queueMicrotask(() => { throw err; });

@@ -1,7 +1,7 @@
-import { fileURLToPath, URL } from 'node:url';
-import { availableParallelism } from 'node:os';
-
+// `node:url` and `node:os` are loaded where they are used: a worker thread runs this file
+// and needs neither (js/test/worker-start.test.mjs).
 import { kMovable, kTransferable, kValue } from './symbols';
+import { threadShared } from './thread_shared';
 
 export interface Transferable {
   readonly [kTransferable]: object;
@@ -33,19 +33,16 @@ export function markMovable (value: object): void {
 }
 
 /** Per-thread state behind the `isWorkerThread` and `workerData` statics. */
-export const commonState: { isWorkerThread: boolean, workerData: unknown } = {
-  isWorkerThread: false,
-  workerData: undefined
-};
+export const commonState = threadShared.common;
 
 export function maybeFileURLToPath (filename: string): string {
-  return filename.startsWith('file:')
-    ? fileURLToPath(new URL(filename))
-    : filename;
+  if (!filename.startsWith('file:')) return filename;
+  const { fileURLToPath } = require('node:url') as typeof import('node:url');
+  return fileURLToPath(new URL(filename));
 }
 
 export function getAvailableParallelism (): number {
-  return availableParallelism();
+  return (require('node:os') as typeof import('node:os')).availableParallelism();
 }
 
 /** Copies own properties onto a prototype-less object, so that options are never

@@ -6,7 +6,8 @@ import type { FilledOptions } from '../config/options';
 import { MAX_IN_FLIGHT, RECORDS_PER_THREAD, SLOT_BYTES, SPIN_CAP_US, STACK_BYTES } from '../config/tuning';
 import { Arena } from '../wasm/codec';
 import { type CoreApi, NO_SLOT, u32, histWorker } from '../core/api';
-import { coreLimits, createRegion, type Region, type RegionHandle } from '../core/backend';
+import type { RegionHandle } from '../core/attach';
+import { coreLimits, createRegion, type Region } from '../core/backend';
 
 /** Receives the completion of a ticket it was handed (see `Transport.assign`): `read`
  * takes the result while the slot is still held (null drops it), and `deliver` hands

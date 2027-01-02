@@ -1,0 +1,64 @@
+// What a worker thread loads before its first task: one file of this package and no built-in
+// module beyond those a bare worker thread has. Each file costs about a third of a millisecond
+// on a 4-CPU Linux runner, and 0.2.1 loaded 24 of them (docs/design/11-start.md).
+// The one file holds its own copy of modules the package also exposes, so the values that
+// must be one per thread are checked from a task that requires the package itself.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { join, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
+
+const require = createRequire(import.meta.url);
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const dist = join(root, 'dist') + sep;
+const main = join(root, 'dist/main.js');
+const Vortex = require(main);
+const filename = fileURLToPath(new URL('./fixtures/thread.cjs', import.meta.url));
+
+const bare = fileURLToPath(new URL('./fixtures/bare.cjs', import.meta.url));
+
+/** The public built-in modules in a `process.moduleLoadList`. */
+const publicModules = (list) => list.filter((name) => name.startsWith('NativeModule ') && !name.includes('internal/'));
+
+function bareWorkerModules () {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(bare);
+    worker.once('message', (list) => resolve(publicModules(list)));
+    worker.once('error', reject);
+  });
+}
+
+for (const core of ['js', 'rust']) {
+  test(`a worker of the ${core} core loads one file of vortex and no extra built-in module`, async () => {
+    const pool = new Vortex({ filename, core, minThreads: 1, maxThreads: 1 });
+    try {
+      const { files, builtins } = await pool.run();
+      assert.deepStrictEqual(files.filter((file) => file.startsWith(dist)), [join(root, 'dist/worker/entry.js')]);
+      const bareWorker = await bareWorkerModules();
+      assert.ok(bareWorker.includes('NativeModule worker_threads'), 'the bare worker reported its modules');
+      assert.deepStrictEqual(publicModules(builtins).filter((name) => !bareWorker.includes(name)), []);
+    } finally {
+      await pool.destroy();
+    }
+  });
+}
+
+test('inside a worker the package sees the thread it is in, and move() is honoured', async () => {
+  const pool = new Vortex({ filename, minThreads: 1, maxThreads: 1, workerData: { tag: 'from the pool' } });
+  try {
+    const seen = await pool.run({ main });
+    assert.strictEqual(seen.isMainThread, false);
+    assert.strictEqual(seen.isWorkerThread, true);
+    assert.strictEqual(seen.sameWorkerData, true);
+    assert.deepStrictEqual(seen.workerData, { tag: 'from the pool' });
+    // A value marked by the package's own move() is unwrapped by the worker entry's copy:
+    // without one shared marker the wrapper itself would arrive, as an empty object.
+    const moved = await pool.run({ main, move: true });
+    assert.ok(moved instanceof ArrayBuffer, `moved arrived as ${JSON.stringify(moved)}`);
+    assert.deepStrictEqual([...new Uint8Array(moved)], [1, 2, 3]);
+  } finally {
+    await pool.destroy();
+  }
+});

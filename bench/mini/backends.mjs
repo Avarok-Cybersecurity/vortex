@@ -6,7 +6,8 @@ import { createRequire } from 'node:module';
 import { JsCore, jsCoreWords } from './js-core.mjs';
 
 const require = createRequire(import.meta.url);
-const { createRustRegion: createRegion, instantiate } = require('../../dist/wasm/module.js');
+const { createRustRegion: createRegion } = require('../../dist/wasm/module.js');
+const { instantiate } = require('../../dist/wasm/instance.js');
 const nowMs = () => performance.timeOrigin + performance.now();
 const { Arena } = require('../../dist/wasm/codec.js');
 const { SLOT_BYTES, STACK_BYTES, SPIN_CAP_US, SPIN_PROBE_ITERATIONS } = require('../../dist/config/tuning.js');
