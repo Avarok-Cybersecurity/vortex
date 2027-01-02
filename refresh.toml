@@ -33,7 +33,7 @@ applicationSubCategory = "Node.js library"
 # placeholders as in nav. migration: the install card's code box. "- " and "+ " lines must be lines
 # of a ```diff block in README.md, so the card cannot show a migration the README does not.
 [hero]
-headline = "A drop-in replacement for {replaces.name}, up to {stat1} faster."
+headline = "A drop-in replacement for {replaces.name}, with {stat1} its throughput on small tasks."
 lede = "A Node.js worker thread pool with a lock-free shared-memory core, in plain JavaScript or Rust compiled to WebAssembly. Same API, same options, same events. piscina's own test suite passes unmodified."
 actions = [
   { label = "Get started", href = "/#quick-start" },
@@ -53,14 +53,14 @@ migration = [
 # as "5.2×"; {ours} and {theirs} in `sub` are those medians. `value` is for a fact no data file
 # holds (here the compat suite result, stated in README.md and docs/COMPAT.md). Exactly one of the two.
 [[stats]]
-label = "throughput vs piscina"
-sub = "{ours} vs {theirs} tasks/s · echo · 4 threads"
-from = { file = "bench/results/cores-t4.jsonl", key = "impl", where = { workload = "echo", threads = 4, valid = true }, metric = "tasksPerSec", ours = "vortex@ce:rust", theirs = "piscina", better = "higher" }
+label = "echo throughput vs piscina 5.4.0"
+sub = "{ours} vs {theirs} tasks/s · default core · 4 threads · 4-CPU Linux, x86-64"
+from = { file = "bench/results/compare-0.2.1-github-x64.jsonl", key = "impl", where = { workload = "echo", threads = 4 }, metric = "tasksPerSec", ours = "vortex:js", theirs = "piscina@5.4.0", better = "higher" }
 
 [[stats]]
-label = "lower p50 latency"
-sub = "{ours} vs {theirs} µs per round trip"
-from = { file = "bench/results/cores-t4.jsonl", key = "impl", where = { workload = "latency", threads = 4, valid = true }, metric = "p50us", ours = "vortex@ce:rust", theirs = "piscina", better = "lower" }
+label = "pool start vs piscina 5.4.0: slower"
+sub = "{ours} vs {theirs} µs to the first result · default core · 4 threads · 4-CPU Linux, x86-64"
+from = { file = "bench/results/compare-0.2.1-github-x64.jsonl", key = "impl", where = { workload = "start", threads = 4 }, metric = "firstResultUs", ours = "vortex:js", theirs = "piscina@5.4.0", better = "lower" }
 
 [[stats]]
 label = "on piscina's own suite"

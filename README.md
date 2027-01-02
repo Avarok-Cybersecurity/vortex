@@ -18,7 +18,7 @@ and passes. MIT OR Apache-2.0.
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg?style=flat-square)](#license)
 [![node](https://img.shields.io/badge/node-%3E%3D20-339933.svg?style=flat-square)](#compatibility)
 [![piscina](https://img.shields.io/badge/piscina-5.3.2%20suite%20passing-2a78d6.svg?style=flat-square)](docs/COMPAT.md)
-[![dependencies](https://img.shields.io/badge/dependencies-0-3fd6a8.svg?style=flat-square)](docs/DEPENDENCIES.md) [![speed](https://img.shields.io/badge/up%20to%205.2%C3%97%20faster%20than-piscina-7aa7ff.svg?style=flat-square)](#benchmarks)
+[![dependencies](https://img.shields.io/badge/dependencies-0-3fd6a8.svg?style=flat-square)](docs/DEPENDENCIES.md) [![speed](https://img.shields.io/badge/throughput-1.3%E2%80%933.9%C3%97%20piscina%205.4.0%2C%20slower%20start-7aa7ff.svg?style=flat-square)](#benchmarks)
 
 [Quick start](#quick-start) &nbsp;·&nbsp;
 [Migrating from piscina](#migrating-from-piscina) &nbsp;·&nbsp;
@@ -93,11 +93,11 @@ Change the import. Nothing else, unless you use `niceIncrement` (below).
 
 ## Benchmarks
 
-Measured on one machine: **Apple M4 Pro (12 cores, 8P + 4E), 48 GB, macOS, Node.js
+**Against piscina 5.4.0 on 4-CPU Linux runners** (Node.js 22.24.0, 2 and 4 threads), the default core has 1.3–3.9× its throughput. **piscina is ahead here:** a pool starts sooner (vortex reaches its first result at 0.70–0.76× piscina's speed), p99 latency is lower on x86-64 (vortex's default core: 0.83× and 0.92×), and the Rust core loses `spin50` with as many threads as CPUs (0.91× on x86-64, 0.99× on arm64). [Every cell](docs/design/09-bench.md#linux-runners-against-piscina-532-and-540-vortex-021).
+
+The tables below were measured on one machine with vortex 0.1.0: **Apple M4 Pro (12 cores, 8P + 4E), 48 GB, macOS, Node.js
 v22.23.3**, both vortex cores (build `ce`, commit e90e5f4). Fixed iterations (echo 200,000 tasks, obj 100,000,
-spin50 40,000, 1,024 in flight; latency 20,000 sequential round trips). Every cell runs in
-a fresh process, with a warmup and five repetitions, all implementations interleaved within
-each repetition. A load gate (1-minute load under 15, no CI job on the machine) was checked
+spin50 40,000, 1,024 in flight; latency 20,000 sequential round trips). Every cell runs in a fresh process, with a warmup and five repetitions, all implementations interleaved within each repetition. A load gate (1-minute load under 15, no CI job on the machine) was checked
 before and after every cell; none was discarded. Pools run at `minThreads = maxThreads =
 threads`, library defaults otherwise.
 
