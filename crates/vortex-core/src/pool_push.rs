@@ -86,9 +86,13 @@ impl<'a> Core<'a> {
 
     /// Worker with nothing in flight: spin, then block until its inbox may hold work.
     pub fn idle_wait_assigned(&self, worker: u32, futex: &impl Futex, spins_per_us: u32) {
-        self.idle_wait_until(worker, futex, spins_per_us, || {
-            self.inboxes.has_work(worker)
-        });
+        self.idle_wait_spun(
+            worker,
+            futex,
+            spins_per_us,
+            |spins| self.spin_assigned(worker, spins) < spins,
+            || self.inboxes.has_work(worker),
+        );
     }
 
     /// Worker that must not block (see `Parking::prepare`).

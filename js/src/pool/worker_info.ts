@@ -1,11 +1,11 @@
 // The main thread's record of one worker thread (piscina's WorkerInfo), with tasks
 // carried through the shared region instead of one message per task.
 import assert from 'node:assert';
-import { Worker, receiveMessageOnPort, type MessagePort, type WorkerOptions } from 'node:worker_threads';
+import { receiveMessageOnPort, type MessagePort, type Worker } from 'node:worker_threads';
 
 import { TERMINATE_REPEAT_MS } from '../config/tuning';
 import { Errors } from '../errors';
-import { MSG_DROP, MSG_NAME, MSG_NUDGE, MSG_TASK, MSG_WAKE, type ResultMessage, type StartupMessage, type ToMain } from '../protocol';
+import { MSG_CODE, MSG_DROP, MSG_NAME, MSG_NUDGE, MSG_TASK, MSG_WAKE, type ResultMessage, type StartupMessage, type ToMain } from '../protocol';
 import type { TaskInfo } from '../queue/task_info';
 import { kWorkerData } from '../symbols';
 import { LANE_ARENA } from '../wasm/codec';
@@ -14,6 +14,7 @@ import { summarize, type PiscinaHistogramSummary } from './histogram';
 import { AsynchronouslyCreatedResource } from './resource';
 import { terminateUntilExit } from './terminate';
 import type { Completed, TicketOwner, Transport } from './transport';
+import { workerCode } from './worker_code';
 
 export interface PiscinaWorker {
   id: number
@@ -28,7 +29,6 @@ export interface PiscinaWorker {
 export type TaskResultHandler = (worker: WorkerInfo, ticket: number, error: unknown, result: unknown) => void;
 
 export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketOwner {
-  readonly worker: Worker;
   readonly taskInfos = new Map<number, TaskInfo>();
   /** Tasks queued in this worker's inbox behind its current one (see prefetch.ts). */
   readonly staged: TaskInfo[] = [];
@@ -40,17 +40,16 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
   readonly #results = new Map<number, ResultMessage>();
 
   constructor (
-    workerOptions: { filename: string } & WorkerOptions,
+    readonly worker: Worker,
     readonly port: MessagePort,
     readonly transport: Transport,
     readonly enableHistogram: boolean,
     readonly onResult: TaskResultHandler
   ) {
     super();
-    const { filename, ...options } = workerOptions;
-    this.worker = new Worker(filename, options);
     this.port.on('message', (m: ToMain) => {
       if (m.k === MSG_WAKE) this.transport.wake();
+      else if (m.k === MSG_CODE) workerCode.offer(m.cache);
       else this.#results.set(m.ticket, m);
     });
   }
@@ -200,6 +199,7 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
       if (entry === undefined) throw new Error('vortex: a completed result is missing from the port');
       const m = entry.message as ToMain;
       if (m.k === MSG_WAKE) this.transport.wakeSeen();
+      else if (m.k === MSG_CODE) workerCode.offer(m.cache);
       else this.#results.set(m.ticket, m);
     }
   }

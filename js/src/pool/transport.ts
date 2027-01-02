@@ -6,7 +6,8 @@ import type { FilledOptions } from '../config/options';
 import { MAX_IN_FLIGHT, RECORDS_PER_THREAD, SLOT_BYTES, SPIN_CAP_US, STACK_BYTES } from '../config/tuning';
 import { Arena } from '../wasm/codec';
 import { type CoreApi, NO_SLOT, u32, histWorker } from '../core/api';
-import { coreLimits, createRegion, type Region, type RegionHandle } from '../core/backend';
+import type { RegionHandle } from '../core/attach';
+import { coreLimits, createRegion, type Region } from '../core/backend';
 
 /** Receives the completion of a ticket it was handed (see `Transport.assign`): `read`
  * takes the result while the slot is still held (null drops it), and `deliver` hands
@@ -39,14 +40,18 @@ export class Transport {
   /** A MSG_WAKE was read off a port while results were being taken (worker_info). */
   #wakeSeen = false;
 
-  constructor (options: FilledOptions) {
-    const { maxWorkers, maxSlots } = coreLimits;
+  /** The records a pool with these options needs; throws if a region cannot hold them. */
+  static recordsFor (options: FilledOptions): number {
     const threads = Math.ceil(options.maxThreads);
-    if (threads * RECORDS_PER_THREAD > maxWorkers) {
-      throw new RangeError(`vortex: maxThreads must not exceed ${Math.floor(maxWorkers / RECORDS_PER_THREAD)}`);
+    if (threads * RECORDS_PER_THREAD > coreLimits.maxWorkers) {
+      throw new RangeError(`vortex: maxThreads must not exceed ${Math.floor(coreLimits.maxWorkers / RECORDS_PER_THREAD)}`);
     }
-    this.records = threads * RECORDS_PER_THREAD;
-    const slots = Math.min(this.records * options.concurrentTasksPerWorker, MAX_IN_FLIGHT, maxSlots);
+    return threads * RECORDS_PER_THREAD;
+  }
+
+  constructor (options: FilledOptions) {
+    this.records = Transport.recordsFor(options);
+    const slots = Math.min(this.records * options.concurrentTasksPerWorker, MAX_IN_FLIGHT, coreLimits.maxSlots);
     this.region = createRegion(options.core, {
       slots,
       workers: this.records,

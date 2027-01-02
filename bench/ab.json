@@ -1,0 +1,7 @@
+{
+  "variants": { "0.2.1": "de398fc", "doubling": "3df61a7" },
+  "reps": 31,
+  "threads": "2,4",
+  "impls": "piscina@5.4.0,vortex@0.2.1:js,vortex@doubling:js,vortex:js,vortex@doubling:rust,vortex:rust",
+  "workloads": "latency"
+}

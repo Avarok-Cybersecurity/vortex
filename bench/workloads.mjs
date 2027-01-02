@@ -7,5 +7,7 @@ export const WORKLOADS = {
   // Latency: one task at a time, round trip per task.
   latency: { fn: 'echo', kind: 'latency', tasks: 20000, warmup: 2000 },
   // Start: a new pool per sample, until its first result, then closed.
-  start: { fn: 'echo', kind: 'start', tasks: 60, warmup: 10 }
+  start: { fn: 'echo', kind: 'start', tasks: 60, warmup: 10 },
+  // The same for the first pool of a process only: one sample per process, nothing before it.
+  first: { fn: 'echo', kind: 'start', tasks: 1, warmup: 0 }
 };

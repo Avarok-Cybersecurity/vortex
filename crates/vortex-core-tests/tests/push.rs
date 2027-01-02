@@ -140,3 +140,51 @@ fn a_completion_reports_whether_it_woke_a_waiting_main_thread() {
         Completion::Delivered { main_woken: true }
     );
 }
+
+/// The probe times the idle spin, so both must be the same loop: every check until
+/// one finds work, and no check after it.
+#[test]
+fn the_spin_stops_at_the_first_check_that_finds_work_and_the_probe_counts_the_rest() {
+    let region = Region::new(config(2, 1));
+    let core = region.core();
+    core.init();
+    let f = BlockingFutex::new();
+    assert_eq!(
+        core.spin_assigned(0, 1000),
+        1000,
+        "an empty inbox is checked every time"
+    );
+    assert_eq!(core.spin_probe(0, 1000), 0);
+    let t = core.reserve().unwrap();
+    core.assign(t, 0, 0, &f);
+    assert_eq!(
+        core.spin_assigned(0, 1000),
+        0,
+        "work present is found by the first check"
+    );
+    assert_eq!(
+        core.spin_probe(0, 1000),
+        1000,
+        "so every check of a probe would find it"
+    );
+    assert_eq!(next(&core, 0), Some(t));
+    assert_eq!(core.spin_probe(0, 7), 0);
+}
+
+/// With the spin on, an idle wait that finds work already there returns without sleeping
+/// and leaves the worker unparked.
+#[test]
+fn an_idle_wait_with_work_present_returns_without_parking() {
+    let region = Region::new(Config {
+        spin_cap_us: 50,
+        ..config(2, 1)
+    });
+    let core = region.core();
+    core.init();
+    let f = BlockingFutex::new();
+    let t = core.reserve().unwrap();
+    core.assign(t, 0, 0, &f);
+    core.idle_wait_assigned(0, &f, 100);
+    assert!(!core.parking.is_parked(0));
+    assert_eq!(next(&core, 0), Some(t));
+}

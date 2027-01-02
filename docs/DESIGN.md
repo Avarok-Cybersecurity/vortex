@@ -30,6 +30,10 @@ unmodified). Behaviour differences: [COMPAT.md](COMPAT.md).
 8. [The Node.js shim as built](design/08-node-shim.md): push placement through
    per-worker inboxes (and why it replaced pull for now), the per-task path, worker
    waits, worker records, verification record with negative controls.
+9. [Benchmarks](design/09-bench.md): method, every cell, the ablation, the Linux runners.
+10. [The core's specification](design/10-core-spec.md): the layout and protocol both cores implement.
+11. [Start-up and the slowest round trips](design/11-start.md): where a pool's start went, the idle spin's
+    timing, every cell against piscina 5.4.0 with its interval, what the changes cost, what is still behind.
 
 ## Decisions in one place
 

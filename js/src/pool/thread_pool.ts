@@ -1,6 +1,6 @@
 // The pool's state and worker lifecycle (piscina's ThreadPool). Task admission and
 // distribution live in admission.ts, close/destroy in shutdown.ts.
-import { MessageChannel } from 'node:worker_threads';
+import { MessageChannel, Worker } from 'node:worker_threads';
 import { resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import type { EventEmitterAsyncResource } from 'node:events';
@@ -8,6 +8,7 @@ import type { EventEmitterAsyncResource } from 'node:events';
 import type { FilledOptions } from '../config/options';
 import { Errors } from '../errors';
 import { READY, type StartupMessage } from '../protocol';
+import { workerCode } from './worker_code';
 import { FixedQueue } from '../queue/fixed_queue';
 import type { TaskQueue } from '../queue/task_queue';
 import type { TaskInfo } from '../queue/task_info';
@@ -19,7 +20,8 @@ import { WorkerInfo } from './worker_info';
 import { distributeQueued, onWorkerAvailable } from './admission';
 import { prefetchApplies, promoteStaged, withdrawStaged } from './prefetch';
 
-const WORKER_ENTRY = resolve(__dirname, '..', 'worker.js');
+/** The worker's modules in one file (scripts/bundle-worker.mjs), from js/src/worker.ts. */
+const WORKER_ENTRY = resolve(__dirname, '..', 'worker', 'entry.js');
 const RESOLVED = Promise.resolve();
 
 export class ThreadPool {
@@ -30,6 +32,8 @@ export class ThreadPool {
   readonly balancer: PiscinaLoadBalancer;
   readonly maxCapacity: number;
   readonly start = performance.now();
+  /** Threads started by the constructor that no worker of the pool owns yet. */
+  readonly #started: Worker[] = [];
   readonly #awaitingRecord: WorkerInfo[] = [];
   readonly #startups = new Map<WorkerInfo, Omit<StartupMessage, 'record'>>();
   skipQueue: TaskInfo[] = [];
@@ -45,7 +49,18 @@ export class ThreadPool {
 
   constructor (readonly publicInterface: EventEmitterAsyncResource, readonly options: FilledOptions) {
     this.taskQueue = options.taskQueue ?? new FixedQueue();
-    this.transport = new Transport(options);
+    // The first threads start before the region is built: a thread takes tens of milliseconds
+    // to come up, and it has its startup message long before it can read it.
+    Transport.recordsFor(options);
+    for (let i = 0; i < options.minThreads; i++) this.#started.push(this.#startThread());
+    try {
+      // Compiled now, while the threads started above come up.
+      workerCode.get();
+      this.transport = new Transport(options);
+    } catch (error) {
+      for (const worker of this.#started) void worker.terminate();
+      throw error;
+    }
     this.histogram = options.recordTiming
       ? new PiscinaHistogramHandler(this.transport.v, this.transport.base)
       : null;
@@ -65,19 +80,24 @@ export class ThreadPool {
     while (this.workers.size < this.options.minThreads) this.addNewWorker();
   }
 
-  addNewWorker (): void {
-    if (this.closingUp) return;
+  #startThread (): Worker {
     const o = this.options;
-    const { port1, port2 } = new MessageChannel();
-    const info = new WorkerInfo({
-      filename: WORKER_ENTRY,
+    return new Worker(WORKER_ENTRY, {
       env: o.env,
       argv: o.argv,
       execArgv: o.execArgv,
       resourceLimits: o.resourceLimits,
       workerData: o.workerData,
       trackUnmanagedFds: o.trackUnmanagedFds
-    }, port1, this.transport, o.workerHistogram, (w, ticket, error, result) => this.#onResult(w, ticket, error, result));
+    });
+  }
+
+  addNewWorker (): void {
+    if (this.closingUp) return;
+    const o = this.options;
+    const { port1, port2 } = new MessageChannel();
+    const info = new WorkerInfo(this.#started.shift() ?? this.#startThread(), port1, this.transport, o.workerHistogram,
+      (w, ticket, error, result) => this.#onResult(w, ticket, error, result));
     const startup: Omit<StartupMessage, 'record'> = {
       filename: o.filename,
       name: o.name,
@@ -86,7 +106,10 @@ export class ThreadPool {
       niceIncrement: o.niceIncrement,
       region: this.transport.handle,
       arena: this.transport.arena.offset,
-      slotBytes: this.transport.arena.slotBytes
+      slotBytes: this.transport.arena.slotBytes,
+      // As it is now: a thread's cache once one has arrived (worker_code.ts).
+      code: workerCode.get(),
+      codeWanted: workerCode.wanted
     };
 
     info.onDestroy(() => { this.publicInterface.emit('workerDestroy', info.interface); });
@@ -141,6 +164,7 @@ export class ThreadPool {
     // Results completed before the exit are delivered first; the worker may have died
     // between clearing the main thread's mark and posting MSG_WAKE.
     this.transport.wake();
+    workerCode.workerExited();
     if (!this.destroying) this.onError(info, Errors.WorkerExited(code), true);
     this.#startups.delete(info);
     const waiting = this.#awaitingRecord.indexOf(info);

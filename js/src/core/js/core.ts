@@ -11,6 +11,17 @@ import {
 } from './parts';
 import { CANCELLED, DONE, RUNNING, STAGED, Views, genOf, invariant, stateOf, word, workerOf } from './views';
 
+/** The idle spin: checks the worker's inbox up to `iterations` times and returns how many
+ * checks found nothing before one found work (`iterations` if none did). The spin and the
+ * probe that times it run this one loop, so the engine optimises them together and the
+ * rate the probe measures is the spin's. */
+function spinUntilWork (v: Views, worker: number, iterations: number): number {
+  for (let i = 0; i < iterations; i++) {
+    if (inboxHasWork(v, worker)) return i;
+  }
+  return iterations;
+}
+
 const joinHalves = (lo: number, hi: number): number => (hi >>> 0) * 0x100000000 + (lo >>> 0);
 
 export class JsCore implements CoreApi {
@@ -142,11 +153,9 @@ export class JsCore implements CoreApi {
     const budget = v.plan.spinBudget + worker;
     const current = Atomics.load(v.w32, budget);
     const spins = current * spinsPerUs;
-    for (let i = 0; i < spins; i++) {
-      if (hasWork()) {
-        Atomics.store(v.w32, budget, Math.min(current * 2, cap));
-        return;
-      }
+    if (spinUntilWork(v, worker, spins) < spins) {
+      Atomics.store(v.w32, budget, Math.min(current * 2, cap));
+      return;
     }
     if (cap === 0) {
       park(v, worker, hasWork);
@@ -155,10 +164,10 @@ export class JsCore implements CoreApi {
     Atomics.store(v.w32, budget, parkTimed(v, worker, cap, hasWork) ? current >>> 1 : cap);
   }
 
+  /** Only this worker takes from its inbox, so once a check finds work every later one
+   * would too: the count the Rust core returns, without running them. */
   vortex_spin_probe (_base: number, worker: number, iterations: number): number {
-    let found = 0;
-    for (let i = 0; i < iterations; i++) found += inboxHasWork(this.v, worker) ? 1 : 0;
-    return found;
+    return iterations - spinUntilWork(this.v, worker, iterations);
   }
 
   vortex_prepare_wait (_base: number, worker: number): number {

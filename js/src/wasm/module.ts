@@ -6,16 +6,12 @@ import { u32 } from '../core/api';
 import { PAGE, type Config } from '../core/layout';
 import { memoryImportLimits, type MemoryLimits } from './binary';
 import type { VortexExports } from './exports';
+import { instantiate } from './instance';
 
 const WASM_FILE = join(__dirname, '..', 'vortex_wasm.wasm');
 
 interface Compiled { module: WebAssembly.Module, limits: MemoryLimits, planner: VortexExports }
 let compiled: Compiled | null = null;
-
-/** Instantiates the core against `memory`. Its only import is the memory. */
-export function instantiate (module: WebAssembly.Module, memory: WebAssembly.Memory): VortexExports {
-  return new WebAssembly.Instance(module, { env: { memory } }).exports as unknown as VortexExports;
-}
 
 function compile (): Compiled {
   if (compiled === null) {
