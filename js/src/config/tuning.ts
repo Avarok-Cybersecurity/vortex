@@ -26,8 +26,11 @@ export const SPIN_PROBE_TARGET_US = 20;
 /** Upper bound of a probe's iterations (a probe that never reaches SPIN_PROBE_MIN_US). */
 export const SPIN_PROBE_MAX_ITERATIONS = 1 << 20;
 
-/** A worker measures its spin at idle wait 1, 2, 4, ... and from here on at this interval. */
-export const SPIN_PROBE_MAX_INTERVAL = 1 << 16;
+/** A worker measures its spin at idle wait 1, 2, 4, ... and from here on at this interval.
+ * Short, because the engine makes the check several times faster at moments nobody can
+ * predict, and every idle wait until the next measurement spins that many times too short
+ * and sleeps. A measurement is a spin over the inbox plus three readings of the clock. */
+export const SPIN_PROBE_MAX_INTERVAL = 16;
 
 /** Worker records per unit of maxThreads. A terminated worker keeps its record (wasm
  * stack, inbox, futex word) until its 'exit' event, so replacements need spare ones. */

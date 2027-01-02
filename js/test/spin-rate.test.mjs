@@ -3,7 +3,7 @@
 // running the check in its slowest tier: on x86-64 Linux the JS core's rate came out at 3-8
 // per µs against 50-57 once warm, so its spin lasted a tenth of its budget and never caught a
 // task (docs/design/11-start.md). SpinRate measures when a worker first has nothing to do, and
-// again at every doubling of its idle waits; each measurement is itself a spin over the inbox.
+// again every few idle waits; each measurement is itself a spin over the inbox.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -101,4 +101,20 @@ test('the interval between measurements stops growing at SPIN_PROBE_MAX_INTERVAL
   for (let idle = 1; idle <= 4 * limit; idle++) rate.beforeWait();
   const doublings = Math.log2(limit) + 1;
   assert.strictEqual(state.calls.length, doublings + 3);
+});
+
+// The engine moves the check through its tiers while the pool is already at work: on x86-64
+// the JS core's check went from 3-8 to 50-57 per µs. A spin counted with the old rate lasts
+// a tenth of its budget, every wait in between sleeps, and those round trips are the slowest
+// percent. With measurements at doubling intervals only, thousands of waits ran that way.
+test('a check that got faster is measured again within a few idle waits, however late', () => {
+  let perUs = 5;
+  const { rate } = bench(() => perUs);
+  let stale = 0;
+  for (let idle = 1; idle <= 6000; idle++) {
+    if (idle === 1100 || idle === 4500) perUs *= 3;
+    rate.beforeWait();
+    if (rate.perUs < perUs / 2) stale++;
+  }
+  assert.ok(stale <= 2 * tuning.SPIN_PROBE_MAX_INTERVAL && tuning.SPIN_PROBE_MAX_INTERVAL <= 64, `${stale} idle waits spun at less than half the real rate`);
 });

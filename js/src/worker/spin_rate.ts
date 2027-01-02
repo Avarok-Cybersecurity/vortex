@@ -1,10 +1,11 @@
 // How many checks per microsecond this thread's idle spin makes. The core counts the spin
 // in iterations (it reads no clock), so the worker times the same check and hands the core
 // a rate. Nothing is measured before the first task: the first measurement is taken when
-// the worker first has nothing to do, and it is repeated at every doubling of its idle
-// waits, because the engine makes the check faster while it runs (0.2.1 measured once,
-// at start, and on x86-64 the JS core's spin then lasted a tenth of its budget). Each
-// measurement is a spin over the inbox, so a task that arrives meanwhile is seen.
+// the worker first has nothing to do, and it is repeated at idle wait 2, 4, 8 and then
+// every SPIN_PROBE_MAX_INTERVAL waits for as long as the worker lives, because the engine
+// makes the check faster while it runs (0.2.1 measured once, at start, and on x86-64 the
+// JS core's spin then lasted a tenth of its budget). Each measurement is a spin over the
+// inbox, so a task that arrives meanwhile is seen.
 import {
   SPIN_PROBE_ITERATIONS, SPIN_PROBE_MAX_INTERVAL, SPIN_PROBE_MAX_ITERATIONS, SPIN_PROBE_MIN_US,
   SPIN_PROBE_TARGET_US
