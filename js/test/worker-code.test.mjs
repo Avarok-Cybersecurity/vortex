@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const Vortex = require(join(root, 'dist/main.js'));
 const { CodeOffer } = require(join(root, 'dist/worker/code_offer.js'));
-const { WorkerCodeStore, workerCode } = require(join(root, 'dist/pool/worker_code.js'));
+const { WorkerCodeStore } = require(join(root, 'dist/pool/worker_code.js'));
 const { CODE_HAVE, CODE_WANTED, CODE_CLAIMED } = require(join(root, 'dist/protocol.js'));
 const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 
@@ -88,19 +88,23 @@ test('a worker given a cache the engine rejects compiles the source it was given
   assert.deepStrictEqual(await startFrom(new Uint8Array(64).fill(1)), { cached: false, startup: 'mine' });
 });
 
-async function codeArrives () {
-  for (let i = 0; i < 500 && workerCode.code === null; i++) await sleep(10);
-  assert.notStrictEqual(workerCode.code, null, 'a worker offered its code');
+/** Makes pools, as a process that keeps making them does, until one's worker began from the
+ * cache; how many it took. The code arrives from a thread of an earlier pool, a moment after. */
+async function poolsUntilCached () {
+  for (let made = 1; made <= 200; made++) {
+    const pool = new Vortex({ filename: fixture('cached.cjs'), minThreads: 2, maxThreads: 2 });
+    try {
+      if (await pool.run()) return made;
+      await sleep(10);
+    } finally {
+      await pool.destroy();
+    }
+  }
+  return assert.fail('no worker began from the code cache in 200 pools');
 }
 
 test('workers started after the first ones begin from the code cache, for both kinds of task file', async () => {
-  const first = new Vortex({ filename: fixture('cached.cjs'), minThreads: 2, maxThreads: 2 });
-  try {
-    assert.strictEqual(await first.run(), false, 'the first workers compile the source');
-    await codeArrives();
-  } finally {
-    await first.destroy();
-  }
+  assert.ok(await poolsUntilCached() > 1, 'the first pool of a process compiles the source');
   for (const core of ['js', 'rust']) {
     const later = new Vortex({ filename: fixture('cached.cjs'), core, minThreads: 2, maxThreads: 2 });
     try {
@@ -113,7 +117,7 @@ test('workers started after the first ones begin from the code cache, for both k
 });
 
 test('an error thrown in a worker that began from the cache names the worker file and line', async () => {
-  await codeArrives();
+  await poolsUntilCached();
   const pool = new Vortex({ filename: fixture('missing-handler.cjs'), minThreads: 1, maxThreads: 1 });
   try {
     await assert.rejects(pool.run(), (err) => /body\.js:\d+/.test(err.stack));
