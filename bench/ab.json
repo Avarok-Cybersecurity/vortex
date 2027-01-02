@@ -1,7 +1,7 @@
 {
-  "variants": { "0.2.1": "de398fc", "warm": "2a69b4f", "cap100": "0d04258" },
+  "variants": { "0.2.1": "de398fc", "doubling": "3df61a7" },
   "reps": 21,
   "threads": "2,4",
-  "impls": "piscina@5.4.0,vortex@0.2.1:rust,vortex@warm:rust,vortex@cap100:rust,vortex:rust,vortex@warm:js,vortex@cap100:js,vortex:js",
-  "workloads": "latency"
+  "impls": "piscina@5.4.0,vortex@0.2.1:js,vortex@doubling:js,vortex:js,vortex@0.2.1:rust,vortex@doubling:rust,vortex:rust",
+  "workloads": "echo,obj,spin50,latency,start,first"
 }
