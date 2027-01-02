@@ -1,7 +1,7 @@
 {
-  "variants": { "base": "de398fc2", "onefile": "58167ec" },
-  "reps": 15,
+  "variants": { "lazy": "ba418b9", "nogate": "352e2b7", "static": "9c6f280" },
+  "reps": 11,
   "threads": "2,4",
-  "impls": "piscina@5.4.0,vortex@base:js,vortex@onefile:js,vortex:js,vortex@base:rust,vortex@onefile:rust,vortex:rust",
-  "workloads": "start,latency"
+  "impls": "piscina@5.4.0,vortex@lazy:js,vortex@nogate:js,vortex@static:js,vortex:js,vortex@lazy:rust,vortex@nogate:rust,vortex@static:rust,vortex:rust",
+  "workloads": "spin50,echo,obj,latency,start"
 }
