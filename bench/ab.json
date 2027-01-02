@@ -1,7 +1,7 @@
 {
-  "variants": { "source": "0aeddfc" },
+  "variants": { "cache": "039f3e8" },
   "reps": 25,
   "threads": "2,4",
-  "impls": "piscina@5.4.0,vortex@source:js,vortex:js,vortex@source:rust,vortex:rust",
+  "impls": "piscina@5.4.0,vortex@cache:js,vortex:js,vortex@cache:rust,vortex:rust",
   "workloads": "start,first"
 }
