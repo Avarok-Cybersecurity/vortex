@@ -40,3 +40,7 @@ export const MAX_IN_FLIGHT = 4096;
 /** Interval at which `terminate()` is repeated until a worker exits (pool/terminate.ts).
  * A normal exit lands within a few ms, so the repeat only fires for a lost request. */
 export const TERMINATE_REPEAT_MS = 100;
+
+/** One task in this many is timed, to scale a worker's idle spin by how long its tasks
+ * take (worker/spin_share.ts): two readings of the clock, about 0.2 µs, every 16 tasks. */
+export const TASK_TIME_EVERY = 16;

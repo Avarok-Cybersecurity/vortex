@@ -21,10 +21,6 @@ export interface StartupMessage {
   code: WorkerCode | null
   /** One shared word: whether the main thread wants this thread's compiled code. */
   codeWanted: Int32Array
-  /** One shared word: the pool's live workers (pool/transport.ts). */
-  live: Int32Array
-  /** What the process may use in parallel, as the main thread sees it. */
-  cpus: number
 }
 
 /** The worker's source and the code cache made from it, both in shared memory. */

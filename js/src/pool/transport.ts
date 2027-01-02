@@ -27,9 +27,6 @@ export class Transport {
   readonly arena: Arena;
   readonly records: number;
   readonly #freeRecords: number[];
-  /** One shared word: the records in use, which is the workers started and not yet exited.
-   * Workers read it to decide whether a spin has a CPU to itself (worker/spin_gate.ts). */
-  readonly live = new Int32Array(new SharedArrayBuffer(4));
   readonly #names = new Map<string, number>();
   #lastName: { filename: string, name: string, id: number } | null = null;
   readonly #owners = new Map<number, TicketOwner>();
@@ -83,7 +80,6 @@ export class Transport {
   takeRecord (withHistogram: boolean): number | null {
     const record = this.#freeRecords.pop();
     if (record === undefined) return null;
-    Atomics.add(this.live, 0, 1);
     if (withHistogram) this.v.vortex_hist_reset(this.base, histWorker(record));
     return record;
   }
@@ -100,7 +96,6 @@ export class Transport {
       if (state !== STATE_DONE) lost.push(u32(this.#i32[out + 2 * i]!));
     }
     for (const ticket of lost) this.release(ticket);
-    Atomics.sub(this.live, 0, 1);
     this.#freeRecords.push(record);
   }
 

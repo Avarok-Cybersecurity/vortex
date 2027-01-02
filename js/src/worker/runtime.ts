@@ -15,8 +15,8 @@ import { boot } from './boot';
 import { CodeOffer } from './code_offer';
 import { getHandler } from './handler';
 import { WorkerPort } from './port';
-import { SpinGate } from './spin_gate';
 import { SpinRate } from './spin_rate';
+import { SpinShare } from './spin_share';
 
 type TransferItem = Transferable;
 
@@ -48,8 +48,8 @@ export class WorkerRuntime {
   readonly #spin: SpinRate | null;
   /** Until this thread first idles, if it compiled its code itself. */
   #offer: CodeOffer | null;
-  /** Whether a spin has a CPU to itself right now (with #spin). */
-  readonly #gate: SpinGate | null;
+  /** How much of the spin this worker's tasks leave it (with #spin). */
+  readonly #share: SpinShare | null;
   /** Non-blocking mode: the next task waits for a turn of the event loop (see #next). */
   #turnPending = false;
   /** Whether this worker's run times are recorded (`workerHistogram`); the clock is read,
@@ -65,16 +65,13 @@ export class WorkerRuntime {
     this.#arena = new Arena(memory, msg.arena, msg.slotBytes);
     this.#port = new WorkerPort(msg.port);
     this.#i32 = new Int32Array(memory.buffer);
-    const plan = planFromMeta(new Uint32Array(memory.buffer, base, META_WORDS));
-    const { config } = plan;
+    const { config } = planFromMeta(new Uint32Array(memory.buffer, base, META_WORDS));
     this.#timed = config.workerHistograms;
     this.#parkIndex = u32(this.#v.vortex_park_word(base, msg.record)) >>> 2;
     this.#spin = blocking && config.spinCapUs > 0
       ? new SpinRate((iterations) => this.#v.vortex_spin_probe(base, msg.record, iterations), monotonicMs)
       : null;
-    this.#gate = this.#spin === null
-      ? null
-      : new SpinGate(new Int32Array(memory.buffer, base + plan.w32Off + plan.parkMask * 4, Math.ceil(config.workers / 32)), msg.live, msg.cpus);
+    this.#share = this.#spin === null ? null : new SpinShare(config.spinCapUs, monotonicMs);
     this.#offer = boot.cached
       ? null
       : new CodeOffer(msg.codeWanted, boot.code, (code) => msg.port.postMessage({ k: MSG_CODE, ...code }));
@@ -123,10 +120,10 @@ export class WorkerRuntime {
     }
   }
 
-  /** The rate for the next idle wait; 0 (no spin, sleep at once) while the spin is off or
-   * the pool's awake threads leave it no CPU. */
+  /** The rate for the next idle wait, scaled by what this worker's tasks leave of the
+   * spin; 0 (no spin, sleep at once) while the spin is off or its tasks are that long. */
   #spinsPerUs (): number {
-    return this.#spin !== null && this.#gate!.allows() ? this.#spin.perUs : 0;
+    return this.#spin === null ? 0 : Math.round(this.#spin.perUs * this.#share!.share);
   }
 
   /** Arms one `Atomics.waitAsync` on this worker's futex word; false if work is present. */
@@ -163,7 +160,9 @@ export class WorkerRuntime {
     try {
       const handler = await getHandler(filename, name);
       if (handler === null) throw Errors.NoHandler(filename);
+      const timedFrom = this.#share === null ? -1 : this.#share.begin();
       result = await handler(task);
+      if (timedFrom >= 0) this.#share!.end(timedFrom);
       if (isMovable(result)) {
         transfer = transfer.concat(result[kTransferable] as TransferItem);
         result = result[kValue];

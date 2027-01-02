@@ -6,7 +6,6 @@ import { performance } from 'node:perf_hooks';
 import type { EventEmitterAsyncResource } from 'node:events';
 
 import type { FilledOptions } from '../config/options';
-import { getAvailableParallelism } from '../common';
 import { Errors } from '../errors';
 import { READY, type StartupMessage } from '../protocol';
 import { workerCode } from './worker_code';
@@ -24,7 +23,6 @@ import { prefetchApplies, promoteStaged, withdrawStaged } from './prefetch';
 /** The worker's modules in one file (scripts/bundle-worker.mjs), from js/src/worker.ts. */
 const WORKER_ENTRY = resolve(__dirname, '..', 'worker', 'entry.js');
 const RESOLVED = Promise.resolve();
-const CPUS = getAvailableParallelism();
 
 export class ThreadPool {
   readonly workers: AsynchronouslyCreatedResourcePool<WorkerInfo>;
@@ -108,9 +106,7 @@ export class ThreadPool {
       arena: this.transport.arena.offset,
       slotBytes: this.transport.arena.slotBytes,
       code: workerCode.code,
-      codeWanted: workerCode.wanted,
-      live: this.transport.live,
-      cpus: CPUS
+      codeWanted: workerCode.wanted
     };
 
     info.onDestroy(() => { this.publicInterface.emit('workerDestroy', info.interface); });
