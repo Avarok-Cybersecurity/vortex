@@ -11,7 +11,7 @@ export const SLOT_BYTES = 256;
 export const STACK_BYTES = 32768;
 
 /** Upper bound of a worker's adaptive spin before it sleeps, when spinning is on. */
-export const SPIN_CAP_US = 50;
+export const SPIN_CAP_US = 100;
 
 /** Iterations of the idle spin's check in a worker's first timed probe; the spin budget
  * (µs) becomes iterations, so the spin reads no clock (worker/spin_rate.ts). */
