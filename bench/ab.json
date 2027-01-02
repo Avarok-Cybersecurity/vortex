@@ -1,0 +1,7 @@
+{
+  "variants": { "base": "de398fc2", "onefile": "58167ec" },
+  "reps": 15,
+  "threads": "2,4",
+  "impls": "piscina@5.4.0,vortex@base:js,vortex@onefile:js,vortex:js,vortex@base:rust,vortex@onefile:rust,vortex:rust",
+  "workloads": "start,latency"
+}
