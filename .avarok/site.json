@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "measured_at": "2027-01-01",
+    "measured_at": "2027-01-02",
     "other_targets": [],
     "ours": {
       "compiled_in": 0,
@@ -8,7 +8,7 @@
       "name": "@avarok/vortex",
       "registry": "npm",
       "total": 0,
-      "version": "0.2.0"
+      "version": "0.2.1"
     },
     "platform": "x86_64-unknown-linux-gnu",
     "summary": "dependencies: 0, piscina at least 2",
@@ -18,11 +18,11 @@
       "name": "piscina",
       "registry": "npm",
       "total": 2,
-      "version": "5.3.2"
+      "version": "5.4.0"
     }
   },
   "generated": "Generated from city.yaml in https://github.com/Avarok-Cybersecurity/avarok-map. Do not edit; open a pull request there.",
-  "generated_from": "4a9037ea0c84367e310f1be03a52503cb619be61",
+  "generated_from": "a798a8b99f53b1538e212cca7d828dc59199f3a2",
   "identity": {
     "category": {
       "id": "performance",
@@ -63,7 +63,7 @@
       "tagline": "terminal colours"
     },
     {
-      "headline": "Pure-Rust HEIC decoding, 4.28× faster than the heic crate",
+      "headline": "Pure-Rust HEIC, in the browser 2.4× faster than libheif-js on a 2048×1536 image",
       "id": "heic-rs",
       "name": "heic-rs",
       "site": "https://heic-rs.avarok.net",
@@ -147,6 +147,69 @@
       "tagline": "time scales and epochs"
     },
     {
+      "headline": "454× faster than extract-msg 0.60.2 on 153 public mails, and 6.56× on the one that gains least",
+      "id": "mailslit",
+      "name": "mailslit",
+      "site": "https://mailslit.avarok.net",
+      "tagline": "Outlook .msg files for Python"
+    },
+    {
+      "headline": "16.5× faster than @cdktf/hcl2json 0.21.0 on 268 files of three AWS modules, loading included",
+      "id": "hewstone",
+      "name": "hewstone",
+      "site": "https://hewstone.avarok.net",
+      "tagline": "Terraform files to JSON"
+    },
+    {
+      "headline": "19.72× faster than snailquote 0.3.1 at escaping 4,096 real commit titles",
+      "id": "requote",
+      "name": "requote",
+      "site": "https://requote.avarok.net",
+      "tagline": "string quoting and unquoting"
+    },
+    {
+      "headline": "9.55× faster than ua-parser-js 2.0.11 on 10,100 real user agents, with identical results",
+      "id": "uasift",
+      "name": "uasift",
+      "site": "https://uasift.avarok.net",
+      "tagline": "user-agent parser"
+    },
+    {
+      "headline": "7.86× faster than colored_json 5.0.0 at colouring 632 KB of real JSON text",
+      "id": "jsontint",
+      "name": "jsontint",
+      "site": "https://jsontint.avarok.net",
+      "tagline": "coloured JSON for the terminal"
+    },
+    {
+      "headline": "1,716× faster than tred 16.1.2 on the commit graph of Git 2.47.0, and 1.88× on the graph that gains least",
+      "id": "billhook",
+      "name": "billhook",
+      "site": "https://billhook.avarok.net",
+      "tagline": "fewer arrows in DOT graphs"
+    },
+    {
+      "headline": "27.6× faster than crudini 0.9.6 in a shell script that sets 100 options in PHP's php.ini, and 11.2× with all changes in one call",
+      "id": "tuckpoint",
+      "name": "tuckpoint",
+      "site": "https://tuckpoint.avarok.net",
+      "tagline": "INI files from the shell"
+    },
+    {
+      "headline": "10.8× faster than gprof2dot 2026.12.5 from the cProfile file of a Sphinx build to the graph",
+      "id": "callgrove",
+      "name": "callgrove",
+      "site": "https://callgrove.avarok.net",
+      "tagline": "call graphs from profiles"
+    },
+    {
+      "headline": "21.77× faster than spellbook 0.4.2 at suggesting corrections for English misspellings",
+      "id": "wordsieve",
+      "name": "wordsieve",
+      "site": "https://wordsieve.avarok.net",
+      "tagline": "spell checking and suggestions"
+    },
+    {
       "headline": "LLM inference engine in pure Rust and CUDA, with an OpenAI-compatible server",
       "id": "atlas",
       "name": "atlas",
@@ -203,6 +266,13 @@
       "tagline": "small-frame lossless codec"
     },
     {
+      "headline": "4.53× faster than evalexpr 11.3.1 filtering the earthquakes of a USGS catalog with one formula",
+      "id": "abacist",
+      "name": "abacist",
+      "site": "https://abacist.avarok.net",
+      "tagline": "formulas with variables"
+    },
+    {
       "headline": "Build, make agent-ready (markdown twins, robots/llms/sitemap), gate on Lighthouse 100 + GEO score, and deploy any site to Cloudflare on the free plan.",
       "id": "geoharness",
       "name": "geoharness",
@@ -229,35 +299,35 @@
       "name": "@avarok/vortex",
       "registry": "npm",
       "url": "https://www.npmjs.com/package/@avarok/vortex",
-      "version": "0.2.0"
+      "version": "0.2.1"
     }
   ],
   "replaces": [
     {
       "benchmark": {
-        "headline": "Throughput 1.3–5.2× piscina 5.3.2's in every benchmark cell",
-        "source": "https://github.com/Avarok-Cybersecurity/vortex/blob/895208c845b71ce5ac0f11c45336b618858e92ef/README.md"
+        "headline": "1.3–3.9× the throughput of piscina 5.4.0; a pool starts slower",
+        "source": "https://github.com/Avarok-Cybersecurity/vortex/blob/de398fc227ea6f8e6775d5e709ee82c0fe7ecb0f/README.md"
       },
       "license": "MIT",
       "name": "piscina",
       "reasons_obsoleted": [
         {
           "kind": "speed",
-          "source": "https://github.com/Avarok-Cybersecurity/vortex/blob/895208c845b71ce5ac0f11c45336b618858e92ef/README.md",
-          "text": "Throughput 1.3–5.2× piscina's in every benchmark cell"
+          "source": "https://github.com/Avarok-Cybersecurity/vortex/blob/de398fc227ea6f8e6775d5e709ee82c0fe7ecb0f/README.md",
+          "text": "1.3–3.9× the throughput of piscina 5.4.0; a pool starts slower"
         },
         {
           "kind": "api-compat",
-          "source": "https://github.com/Avarok-Cybersecurity/vortex/blob/895208c845b71ce5ac0f11c45336b618858e92ef/README.md",
+          "source": "https://github.com/Avarok-Cybersecurity/vortex/blob/de398fc227ea6f8e6775d5e709ee82c0fe7ecb0f/README.md",
           "text": "Same API, options and events; piscina's own test suite runs against it unmodified and passes"
         },
         {
           "kind": "supply-chain",
           "source": "https://github.com/Avarok-Cybersecurity/avarok-map/blob/main/data/dependencies.json",
-          "text": "0 dependencies on all levels; piscina 5.3.2 has at least 2"
+          "text": "0 dependencies on all levels; piscina 5.4.0 has at least 2"
         }
       ],
-      "reference_version": "5.3.2",
+      "reference_version": "5.4.0",
       "registry": "npm:piscina",
       "url": "https://www.npmjs.com/package/piscina"
     }
