@@ -1,0 +1,51 @@
+name: Profile
+
+# Where start-up time and the slowest round trips go, and what a pool costs besides time per
+# task (memory per thread, CPU while idle, event loop delay), on GitHub's runners. Not a gate:
+# the numbers are for reading. Run by hand, or by a push to a perf/ branch that changes the tools.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["perf/**"]
+    paths: ["bench/profile/**", ".github/workflows/profile.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  profile:
+    name: profile on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm run build
+      - name: start-up
+        run: |
+          for threads in 2 4; do for core in js rust; do
+            node bench/profile/start.mjs "$threads" 40 "$core"
+          done; done
+      - name: slowest round trips
+        run: |
+          for threads in 2 4; do for rep in 1 2 3; do
+            node bench/profile/tail.mjs "$threads" 20000 vortex:js,vortex:rust,piscina@5.4.0
+          done; done
+      - name: costs
+        run: |
+          for threads in 2 4 8; do for impl in vortex:js vortex:rust piscina@5.4.0; do
+            node --expose-gc bench/profile/costs.mjs "$impl" "$threads"
+          done; done
