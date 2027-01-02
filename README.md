@@ -156,12 +156,11 @@ node scripts/bench-charts.mjs bench/charts.json assets
 ## What this does not prove
 
 - **No "fastest" claim beyond these cells.** One machine (Apple M4 Pro), one OS (macOS), one
-  Node.js version (22.23.3), four workloads, 4 and 8 threads, library defaults. Not
-  measured against piscina: Linux or x86, Node.js 20 or 24, payloads over 240 bytes beyond `obj`, transfer lists, abortable
-  tasks, custom balancers, `concurrentTasksPerWorker > 1`, `atomics: 'async'`, many pools in one process, long mixed workloads.
+  Node.js version (22.23.3), four workloads, 4 and 8 threads, library defaults; on 4-CPU Linux runners the lead is smaller and
+  some cells are behind (next points). Not measured against piscina: Node.js 20 or 24, payloads over 240 bytes beyond `obj`, transfer lists, abortable tasks, custom balancers, `concurrentTasksPerWorker > 1`, `atomics: 'async'`, many pools in one process, long mixed workloads.
 - **The WebAssembly binding has nine `unsafe` blocks** (raw pointers, wait instructions); the core has none ([why](docs/DESIGN.md)).
-- **With as many threads as CPUs, the Rust core can be the slower one**: on 4-CPU GitHub runners, `spin50` at 4 threads ran
-  at 24.7k tasks/s against 42.2k for the JS core (x86-64), 34.1k against 43.9k (arm64). The cause is not known yet.
+- **With as many threads as CPUs, the Rust core can be the slower one**: on 4-CPU GitHub runners, `spin50` at 4 threads ran at 25.4k
+  tasks/s against 37.0k for the JS core and 27.8k for piscina 5.4.0 (x86-64), 29.2k against 39.5k and 29.5k (arm64). The cause is not known yet.
 - **Most of the latest gain is one shim change, not the core.** Step by step: the Rust
   core's call-cost work took echo at 4 threads from 395k to 432k; waking the main thread
   by port message alone (no `Atomics.waitAsync`) took it to 686k and p99 from 28 to 11 µs.
@@ -210,7 +209,7 @@ piscina's own suite passes unmodified; the differences we know of are in
 
 **Is it faster than piscina?** On the measured cells (Apple M4 Pro, Node.js 22.23.3, 4 and 8
 threads), throughput was 1.3–5.2× piscina's, and p50 and p99 latency were the lowest of
-the pools measured. Nothing else has been measured.
+the pools measured. On 4-CPU Linux runners the default core had [1.3–3.9× the throughput of piscina 5.4.0, and a slower start](docs/design/09-bench.md).
 
 **Which core should I use?** Both pass the same suite. `core: 'rust'` was up to 2× faster at 8 threads on 12 cores, and slower
 with as many threads as CPUs (above). When in doubt, keep the default.

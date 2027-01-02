@@ -25,7 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fuzz targets for both ways the core hands out tasks and for the histograms, on every change and every week (`fuzz/`), a loom
   model of taking a task back while its worker looks, and a five-minute stress run on Node.js 20, 22 and 24
   (`.github/workflows/stress.yml`).
-- The benchmark on GitHub's runners also measures piscina 5.4.0.
+- Measured against piscina 5.3.2 and 5.4.0 on GitHub's Linux runners; the cells where vortex is behind are in the README and in
+  [the benchmark chapter](docs/design/09-bench.md).
 
 ## [0.2.0] - 2027-01-01
 
