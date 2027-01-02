@@ -69,6 +69,7 @@ mainSelector = "main"
 "/docs/design/08-node-shim/" = ["docs/design/08-node-shim.md"]
 "/docs/design/09-bench/" = ["docs/design/09-bench.md"]
 "/docs/design/10-core-spec/" = ["docs/design/10-core-spec.md"]
+"/docs/design/11-start/" = ["docs/design/11-start.md"]
 
 # Cloudflare injects the Web Analytics beacon on avarok.net; admit it in the CSP instead of failing
 # on it (the choice geo.avarok.net makes on the same zone).
