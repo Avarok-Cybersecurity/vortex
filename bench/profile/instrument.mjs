@@ -19,7 +19,8 @@ function edit (file, edits) {
 
 /** Returns the path of the copy's main.js. The worker entry posts `{ __profile }` (absolute
  * ms at each start-up point) before its first task; the task loop counts its idle waits by
- * length and keeps them in `globalThis.__vortexIdle` for a task to return. */
+ * length and keeps them, with the spin rate in use and a probe to measure it afresh, in
+ * `globalThis.__vortexIdle` for a task to return. */
 export function instrumentedBuild () {
   const dir = mkdtempSync(join(tmpdir(), 'vortex-profile-'));
   cpSync(here('../../dist'), join(dir, 'dist'), { recursive: true });
@@ -37,11 +38,14 @@ export function instrumentedBuild () {
         node_worker_threads_1.parentPort.postMessage({ __profile: __p }); __rt.pump();`]
   ]);
   edit(join(dir, 'dist', 'worker', 'entry.js'), [
-    ['this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spinsPerUs);',
-      `const __t = performance.now();
-                    this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spinsPerUs);
-                    const __us = (performance.now() - __t) * 1000;
-                    const __i = (globalThis.__vortexIdle ??= { calibrated: this.#spinsPerUs, recalibrate: () => this.#calibrateSpin(), under: [5, 10, 20, 35, 50, 75, 100, 200, 1000, Infinity], counts: new Array(10).fill(0) });
+    ['this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spin === null ? 0 : this.#spin.perUs);',
+      `const __t = process.hrtime.bigint();
+                    this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spin === null ? 0 : this.#spin.perUs);
+                    const __us = Number(process.hrtime.bigint() - __t) / 1000;
+                    const __i = (globalThis.__vortexIdle ??= {
+                      rate: () => this.#spin === null ? 0 : this.#spin.perUs,
+                      probe: (n) => { const t = process.hrtime.bigint(); this.#v.vortex_spin_probe(this.#base, this.#record, n); return Math.round(n / (Number(process.hrtime.bigint() - t) / 1000)); },
+                      under: [5, 10, 20, 35, 50, 75, 100, 200, 1000, Infinity], counts: new Array(10).fill(0) });
                     __i.counts[__i.under.findIndex((limit) => __us < limit)]++;`]
   ]);
   return join(dir, 'dist', 'main.js');

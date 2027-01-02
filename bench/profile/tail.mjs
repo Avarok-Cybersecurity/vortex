@@ -2,7 +2,7 @@
 // One task at a time, as bench/cell.mjs's latency workload. Per implementation: percentiles,
 // how the slowest 1% are spread over the run, the main thread's garbage collections, and for
 // vortex (an instrumented copy) how long its worker's idle waits lasted and the spin rate
-// it calibrated against the rate the same probe gives after the run. Times are µs.
+// in use against the rate a long probe gives after the run. Times are µs.
 import { createRequire } from 'node:module';
 import { PerformanceObserver } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';

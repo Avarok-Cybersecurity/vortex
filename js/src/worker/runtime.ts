@@ -5,7 +5,6 @@ import type { Transferable } from 'node:worker_threads';
 import type { StartupMessage } from '../protocol';
 import { MSG_RESULT, MSG_WAKE, type ResultMessage, type ToWorker } from '../protocol';
 import { Errors } from '../errors';
-import { SPIN_CALIBRATION_MS, SPIN_PROBE_ITERATIONS } from '../config/tuning';
 import { isMovable } from '../common';
 import { kTransferable, kValue } from '../symbols';
 import { Arena, LANE_ARENA } from '../wasm/codec';
@@ -14,6 +13,7 @@ import { attachRegion } from '../core/attach';
 import { META_WORDS, planFromMeta } from '../core/layout';
 import { getHandler } from './handler';
 import { WorkerPort } from './port';
+import { SpinRate } from './spin_rate';
 
 type TransferItem = Transferable;
 
@@ -41,8 +41,8 @@ export class WorkerRuntime {
   #inFlight = 0;
   #pumping = false;
   #armed = false;
-  /** Idle-spin iterations per µs on this thread, calibrated once (blocking mode). */
-  readonly #spinsPerUs: number;
+  /** Times this thread's idle spin (blocking mode with the spin on; null otherwise). */
+  readonly #spin: SpinRate | null;
   /** Non-blocking mode: the next task waits for a turn of the event loop (see #next). */
   #turnPending = false;
   /** Whether this worker's run times are recorded (`workerHistogram`); the clock is read,
@@ -58,9 +58,12 @@ export class WorkerRuntime {
     this.#arena = new Arena(memory, msg.arena, msg.slotBytes);
     this.#port = new WorkerPort(msg.port);
     this.#i32 = new Int32Array(memory.buffer);
-    this.#timed = planFromMeta(new Uint32Array(memory.buffer, base, META_WORDS)).config.workerHistograms;
+    const { config } = planFromMeta(new Uint32Array(memory.buffer, base, META_WORDS));
+    this.#timed = config.workerHistograms;
     this.#parkIndex = u32(this.#v.vortex_park_word(base, msg.record)) >>> 2;
-    this.#spinsPerUs = blocking ? this.#calibrateSpin() : 0;
+    this.#spin = blocking && config.spinCapUs > 0
+      ? new SpinRate((iterations) => this.#v.vortex_spin_probe(base, msg.record, iterations), monotonicMs)
+      : null;
     msg.port.on('message', (m: ToWorker) => { if (this.#port.absorb(m)) this.pump(); });
   }
 
@@ -91,7 +94,8 @@ export class WorkerRuntime {
         }
         if (this.#inFlight > 0) return;
         if (this.blocking) {
-          this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spinsPerUs);
+          if (this.#spin !== null && this.#spin.beforeWait()) continue;
+          this.#v.vortex_idle_wait_assigned(this.#base, this.#record, this.#spin === null ? 0 : this.#spin.perUs);
           continue;
         }
         if (this.#armWait()) return;
@@ -99,21 +103,6 @@ export class WorkerRuntime {
     } finally {
       this.#pumping = false;
     }
-  }
-
-  /** Times the idle spin's check, so spin budgets can be counted in iterations. Probes
-   * for `SPIN_CALIBRATION_MS` and keeps the fastest rate: the engine optimizes the core
-   * during that window (the wasm core runs 2-3x faster once tiered up). */
-  #calibrateSpin (): number {
-    const end = monotonicMs() + SPIN_CALIBRATION_MS;
-    let best = 0;
-    for (let now = monotonicMs(); now < end;) {
-      this.#v.vortex_spin_probe(this.#base, this.#record, SPIN_PROBE_ITERATIONS);
-      const after = monotonicMs();
-      best = Math.max(best, SPIN_PROBE_ITERATIONS / Math.max((after - now) * 1000, 1));
-      now = after;
-    }
-    return Math.max(1, Math.round(best));
   }
 
   /** Arms one `Atomics.waitAsync` on this worker's futex word; false if work is present. */
