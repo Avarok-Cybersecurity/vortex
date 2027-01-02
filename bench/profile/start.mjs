@@ -53,7 +53,8 @@ async function pool (path, extra, profiled) {
     while (marks.length === 0) await turn();
     const w = marks.sort((a, b) => a.runtime - b.runtime)[0];
     Object.assign(out, {
-      untilEntry: w.entry - t0, modules: w.loaded - w.entry,
+      untilFile: w.file - t0, builtins3: w.required - w.file, message: w.source - w.required,
+      compile: w.compiled - w.source, cached: w.cached, modules: w.loaded - w.compiled,
       awaitStartup: w.startup - w.loaded, handler: w.handler - w.startup, runtime: w.runtime - w.handler,
       firstTask: t0 + first - w.runtime, files: w.files, builtins: w.builtins
     });
