@@ -1,7 +1,19 @@
-// The worker code as one thread of this process compiled it, kept for the workers started
-// later (worker/entry.ts, worker/code_offer.ts). One per copy of this package in a process:
-// the cache belongs to the source next to it, and both go to a worker together.
-import { CODE_HAVE, CODE_WANTED, type WorkerCode } from '../protocol';
+// The worker's code as the main thread compiled it, once per process, for every worker
+// (worker/entry.ts). A thread that compiles dist/worker/body.js itself spends about 2 ms of
+// its start on it; beginning from this cache it spends about a third of that. The main
+// thread pays about 1 ms, once, while the first threads are still coming up. One per copy
+// of this package in a process: the cache belongs to the source it was made from, and both
+// go to a worker together, in shared memory, so that giving them copies nothing.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { WorkerCode } from '../protocol';
+
+export interface CodeSource {
+  read: () => string
+  /** The engine's code cache for `source` as a script. */
+  compile: (source: string) => Uint8Array
+}
 
 function shared (bytes: Uint8Array): Uint8Array {
   const view = new Uint8Array(new SharedArrayBuffer(bytes.length));
@@ -10,27 +22,24 @@ function shared (bytes: Uint8Array): Uint8Array {
 }
 
 export class WorkerCodeStore {
-  /** One shared word, given to every worker: CODE_WANTED, CODE_CLAIMED or CODE_HAVE. */
-  readonly wanted = new Int32Array(new SharedArrayBuffer(4));
   #code: WorkerCode | null = null;
 
-  constructor () {
-    Atomics.store(this.wanted, 0, CODE_WANTED);
-  }
+  constructor (readonly from: CodeSource) {}
 
-  get code (): WorkerCode | null { return this.#code; }
-
-  /** The first offer is kept, in shared memory, so giving it to a worker copies nothing. */
-  offer (source: string, cache: Uint8Array): void {
-    if (this.#code !== null) return;
-    this.#code = { source: shared(Buffer.from(source, 'utf8')), cache: shared(cache) };
-    Atomics.store(this.wanted, 0, CODE_HAVE);
-  }
-
-  /** A worker exited. It may be the one that had claimed the work: let another claim it. */
-  workerExited (): void {
-    if (this.#code === null) Atomics.store(this.wanted, 0, CODE_WANTED);
+  /** Read and compiled on first use. */
+  get (): WorkerCode {
+    if (this.#code === null) {
+      const source = this.from.read();
+      this.#code = { source: shared(Buffer.from(source, 'utf8')), cache: shared(this.from.compile(source)) };
+    }
+    return this.#code;
   }
 }
 
-export const workerCode = new WorkerCodeStore();
+const BODY = join(__dirname, '..', 'worker', 'body.js');
+
+export const workerCode = new WorkerCodeStore({
+  read: () => readFileSync(BODY, 'utf8'),
+  // `node:vm` loads here, with the first pool, not with the package.
+  compile: (source) => new (require('node:vm') as typeof import('node:vm')).Script(source, { filename: BODY }).createCachedData()
+});

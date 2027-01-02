@@ -1,10 +1,10 @@
 // The file a worker thread starts from. It takes the startup message off the port (the pool
 // posts it when it constructs the worker, so it is there before the thread runs) and runs
-// the worker's code, dist/worker/body.js, as one script: compiled from the file, or from the
-// source and code cache the message carries once a thread of this process has made one.
-// Compiling the source is about 2 ms of a worker's start on a 4-CPU Linux runner; the cache
-// leaves about a third of that (docs/design/11-start.md). A cache the engine rejects costs
-// nothing but the attempt: it compiles the source it was given.
+// the worker's code, dist/worker/body.js, as one script, from the source and the code cache
+// the message carries: the main thread compiled it once for every worker
+// (pool/worker_code.ts, docs/design/11-start.md). A cache the engine rejects costs the
+// attempt: the source it came with is compiled. A worker whose message is not there yet
+// compiles the file.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Script } from 'node:vm';
@@ -28,11 +28,6 @@ const source = given === null
   : Buffer.from(given.source.buffer, given.source.byteOffset, given.source.byteLength).toString('utf8');
 const script = new Script(source, { filename: BODY, cachedData: given === null ? undefined : given.cache });
 
-const boot: Boot = {
-  startup,
-  importESM,
-  cached: given !== null && script.cachedDataRejected === false,
-  code: () => ({ source, cache: script.createCachedData() })
-};
+const boot: Boot = { startup, importESM, cached: given !== null && script.cachedDataRejected === false };
 
 (script.runInThisContext() as (require: NodeRequire, dirname: string, boot: Boot) => void)(require, __dirname, boot);

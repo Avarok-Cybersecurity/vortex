@@ -8,10 +8,8 @@ export interface Boot {
   startup: StartupMessage | undefined
   /** `import()` as a module loaded from a file has it. */
   importESM: (specifier: string) => Promise<unknown>
-  /** True: this thread's code came from a code cache. */
+  /** True: this thread's code came from the code cache. */
   cached: boolean
-  /** This thread's code as it is compiled by now, for threads started later. */
-  code: () => { source: string, cache: Uint8Array }
 }
 
 declare const __boot: Boot;
