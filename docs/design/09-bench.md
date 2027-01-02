@@ -196,6 +196,8 @@ records.
 
 ## Linux runners, against piscina 5.3.2 and 5.4.0 (vortex 0.2.1)
 
+0.2.2 changed the bold cells of this table: [chapter 11](11-start.md) has the cause of each and the same table for 0.2.2.
+
 GitHub's 4-CPU runners, Node.js 22.24.0, median of 9 runs, 2 / 4 threads; above 1×, vortex is faster. piscina 5.4.0 and 5.3.2
 differ by less than 4 % in every cell, so the table gives 5.4.0.
 
