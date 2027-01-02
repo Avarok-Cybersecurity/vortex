@@ -7,7 +7,7 @@ import type { EventEmitterAsyncResource } from 'node:events';
 
 import type { FilledOptions } from '../config/options';
 import { Errors } from '../errors';
-import { READY, type StartupMessage, type WorkerCode } from '../protocol';
+import { READY, type StartupMessage } from '../protocol';
 import { workerCode } from './worker_code';
 import { FixedQueue } from '../queue/fixed_queue';
 import type { TaskQueue } from '../queue/task_queue';
@@ -32,8 +32,6 @@ export class ThreadPool {
   readonly balancer: PiscinaLoadBalancer;
   readonly maxCapacity: number;
   readonly start = performance.now();
-  /** The worker's code, compiled once per process (worker_code.ts). */
-  readonly #code: WorkerCode;
   /** Threads started by the constructor that no worker of the pool owns yet. */
   readonly #started: Worker[] = [];
   readonly #awaitingRecord: WorkerInfo[] = [];
@@ -56,7 +54,8 @@ export class ThreadPool {
     Transport.recordsFor(options);
     for (let i = 0; i < options.minThreads; i++) this.#started.push(this.#startThread());
     try {
-      this.#code = workerCode.get();
+      // Compiled now, while the threads started above come up.
+      workerCode.get();
       this.transport = new Transport(options);
     } catch (error) {
       for (const worker of this.#started) void worker.terminate();
@@ -108,7 +107,9 @@ export class ThreadPool {
       region: this.transport.handle,
       arena: this.transport.arena.offset,
       slotBytes: this.transport.arena.slotBytes,
-      code: this.#code
+      // As it is now: a thread's cache once one has arrived (worker_code.ts).
+      code: workerCode.get(),
+      codeWanted: workerCode.wanted
     };
 
     info.onDestroy(() => { this.publicInterface.emit('workerDestroy', info.interface); });
@@ -163,6 +164,7 @@ export class ThreadPool {
     // Results completed before the exit are delivered first; the worker may have died
     // between clearing the main thread's mark and posting MSG_WAKE.
     this.transport.wake();
+    workerCode.workerExited();
     if (!this.destroying) this.onError(info, Errors.WorkerExited(code), true);
     this.#startups.delete(info);
     const waiting = this.#awaitingRecord.indexOf(info);

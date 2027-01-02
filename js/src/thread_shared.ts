@@ -9,8 +9,8 @@ export interface ThreadShared {
   kWorkerData: symbol
   /** Behind the `isWorkerThread` and `workerData` statics. */
   common: { isWorkerThread: boolean, workerData: unknown }
-  /** In a worker thread of a pool: its code came from the code cache (worker/entry.ts). */
-  codeCached: boolean
+  /** In a worker thread of a pool: where its code came from (worker/boot.ts). */
+  codeFrom: 'source' | 'main' | 'thread'
 }
 
 const KEY = Symbol.for('@avarok/vortex.thread');
@@ -20,5 +20,5 @@ export const threadShared: ThreadShared = (holder[KEY] ??= {
   kMovable: Symbol('Piscina.kMovable'),
   kWorkerData: Symbol('Piscina.kWorkerData'),
   common: { isWorkerThread: false, workerData: undefined },
-  codeCached: false
+  codeFrom: 'source'
 });

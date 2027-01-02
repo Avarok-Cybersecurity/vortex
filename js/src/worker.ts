@@ -12,7 +12,7 @@ import { deliverStartup } from './worker/startup';
 
 commonState.isWorkerThread = true;
 commonState.workerData = workerData;
-threadShared.codeCached = boot.cached;
+threadShared.codeFrom = boot.from;
 
 // piscina's environment switches, read the same way.
 const envDisablesAtomics = process.env.PISCINA_DISABLE_ATOMICS === '1';

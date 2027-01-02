@@ -5,7 +5,7 @@ import { receiveMessageOnPort, type MessagePort, type Worker } from 'node:worker
 
 import { TERMINATE_REPEAT_MS } from '../config/tuning';
 import { Errors } from '../errors';
-import { MSG_DROP, MSG_NAME, MSG_NUDGE, MSG_TASK, MSG_WAKE, type ResultMessage, type StartupMessage, type ToMain } from '../protocol';
+import { MSG_CODE, MSG_DROP, MSG_NAME, MSG_NUDGE, MSG_TASK, MSG_WAKE, type ResultMessage, type StartupMessage, type ToMain } from '../protocol';
 import type { TaskInfo } from '../queue/task_info';
 import { kWorkerData } from '../symbols';
 import { LANE_ARENA } from '../wasm/codec';
@@ -14,6 +14,7 @@ import { summarize, type PiscinaHistogramSummary } from './histogram';
 import { AsynchronouslyCreatedResource } from './resource';
 import { terminateUntilExit } from './terminate';
 import type { Completed, TicketOwner, Transport } from './transport';
+import { workerCode } from './worker_code';
 
 export interface PiscinaWorker {
   id: number
@@ -48,6 +49,7 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
     super();
     this.port.on('message', (m: ToMain) => {
       if (m.k === MSG_WAKE) this.transport.wake();
+      else if (m.k === MSG_CODE) workerCode.offer(m.cache);
       else this.#results.set(m.ticket, m);
     });
   }
@@ -197,6 +199,7 @@ export class WorkerInfo extends AsynchronouslyCreatedResource implements TicketO
       if (entry === undefined) throw new Error('vortex: a completed result is missing from the port');
       const m = entry.message as ToMain;
       if (m.k === MSG_WAKE) this.transport.wakeSeen();
+      else if (m.k === MSG_CODE) workerCode.offer(m.cache);
       else this.#results.set(m.ticket, m);
     }
   }

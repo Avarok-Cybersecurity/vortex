@@ -1,7 +1,7 @@
 // The file a worker thread starts from. It takes the startup message off the port (the pool
 // posts it when it constructs the worker, so it is there before the thread runs) and runs
 // the worker's code, dist/worker/body.js, as one script, from the source and the code cache
-// the message carries: the main thread compiled it once for every worker
+// the message carries: it is compiled once per process for every worker
 // (pool/worker_code.ts, docs/design/11-start.md). A cache the engine rejects costs the
 // attempt: the source it came with is compiled. A worker whose message is not there yet
 // compiles the file.
@@ -28,6 +28,11 @@ const source = given === null
   : Buffer.from(given.source.buffer, given.source.byteOffset, given.source.byteLength).toString('utf8');
 const script = new Script(source, { filename: BODY, cachedData: given === null ? undefined : given.cache });
 
-const boot: Boot = { startup, importESM, cached: given !== null && script.cachedDataRejected === false };
+const boot: Boot = {
+  startup,
+  importESM,
+  from: given === null || script.cachedDataRejected !== false ? 'source' : given.ran ? 'thread' : 'main',
+  cache: () => script.createCachedData()
+};
 
 (script.runInThisContext() as (require: NodeRequire, dirname: string, boot: Boot) => void)(require, __dirname, boot);
