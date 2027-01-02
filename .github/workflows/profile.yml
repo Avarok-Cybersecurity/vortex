@@ -39,6 +39,11 @@ jobs:
           for threads in 2 4; do for core in js rust; do
             node bench/profile/start.mjs "$threads" 40 "$core"
           done; done
+      - name: the first pool of a process
+        run: |
+          for threads in 2 4; do for core in js rust; do
+            node bench/profile/first.mjs "$threads" 30 "$core"
+          done; done
       - name: slowest round trips
         run: |
           for threads in 2 4; do for rep in 1 2 3; do
