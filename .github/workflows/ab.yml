@@ -1,0 +1,57 @@
+name: A/B
+
+# One change, measured: the builds and workloads named in bench/ab.json, interleaved in one job
+# on one runner (bench/ab.mjs). `variants` maps a label to a commit; each is built into
+# steps/<label> and measured as vortex@<label>. Runs when bench/ab.json changes on a perf/ branch.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["perf/**"]
+    paths: ["bench/ab.json"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  ab:
+    name: A/B on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: rustup toolchain install
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm run build
+      - name: build the other variants
+        run: |
+          node -e 'for (const [label, ref] of Object.entries(require("./bench/ab.json").variants)) console.log(label, ref)' |
+          while read -r label ref; do
+            git worktree add "$RUNNER_TEMP/variant-$label" "$ref"
+            (cd "$RUNNER_TEMP/variant-$label" && npm ci && npm run build)
+            mkdir -p "steps/$label"
+            cp -R "$RUNNER_TEMP/variant-$label/dist" "$RUNNER_TEMP/variant-$label/package.json" "steps/$label/"
+          done
+      - name: measure
+        run: |
+          set -o pipefail
+          read -r reps threads impls workloads < <(node -e 'const c = require("./bench/ab.json"); console.log(c.reps, c.threads, c.impls, c.workloads)')
+          node bench/ab.mjs "$reps" "$threads" "$RUNNER_TEMP/ab.jsonl" "$impls" "$workloads" | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: cat "$RUNNER_TEMP/ab.jsonl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ab-${{ matrix.os }}
+          path: ${{ runner.temp }}/ab.jsonl
