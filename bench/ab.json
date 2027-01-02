@@ -1,7 +1,7 @@
 {
-  "variants": { "0.2.1": "de398fc", "onefile": "58167ec", "lazy": "ba418b9", "always": "5ec9f1d", "bundle": "f74902e" },
+  "variants": { "0.2.1": "de398fc", "warm": "2a69b4f", "cap100": "0d04258" },
   "reps": 21,
   "threads": "2,4",
-  "impls": "piscina@5.4.0,vortex@0.2.1:rust,vortex@onefile:rust,vortex@lazy:rust,vortex@always:rust,vortex@bundle:rust,vortex:rust",
+  "impls": "piscina@5.4.0,vortex@0.2.1:rust,vortex@warm:rust,vortex@cap100:rust,vortex:rust,vortex@warm:js,vortex@cap100:js,vortex:js",
   "workloads": "latency"
 }
