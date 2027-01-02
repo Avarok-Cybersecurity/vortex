@@ -18,7 +18,8 @@ export class SpinGate {
     let parked = 0;
     for (let i = 0; i < this.parkMask.length; i++) parked += popcount(Atomics.load(this.parkMask, i));
     const awake = Atomics.load(this.live, 0) - parked;
-    return awake + 1 <= this.cpus;
+    void awake;
+    return Atomics.load(this.live, 0) + 1 <= this.cpus;
   }
 }
 
