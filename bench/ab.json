@@ -1,7 +1,7 @@
 {
-  "variants": { "always": "5ec9f1d" },
-  "reps": 11,
+  "variants": { "threadmade": "f74902e" },
+  "reps": 25,
   "threads": "2,4",
-  "impls": "piscina@5.4.0,vortex@always:js,vortex:js,vortex@always:rust,vortex:rust",
-  "workloads": "spin50,echo,obj,latency"
+  "impls": "piscina@5.4.0,vortex@threadmade:js,vortex:js,vortex@threadmade:rust,vortex:rust",
+  "workloads": "start,first"
 }
